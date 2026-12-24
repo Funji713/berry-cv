@@ -14,29 +14,17 @@
     "reel": ""
   },
   "fields": [
-    {
-      "id": "design",
-      "name": "設計",
-      "skills": "社群視覺與主視覺延伸\n版型與素材規範\nPhotoshop、Illustrator\nFigma、Canva"
-    },
-    {
-      "id": "edit",
-      "name": "剪輯",
-      "skills": "短影音企劃與剪輯\n字幕、調色、混音\nPremiere Pro、After Effects\nCapCut、DaVinci Resolve"
-    },
-    {
-      "id": "marketing",
-      "name": "行銷",
-      "skills": "社群經營與內容排程\n廣告投放與素材測試\nMeta 廣告、Google Ads\nGA4 成效報告"
-    }
+    { "id": "design", "name": "設計", "skills": "社群視覺與主視覺延伸\n版型與素材規範\nPhotoshop、Illustrator\nFigma、Canva" },
+    { "id": "edit", "name": "剪輯", "skills": "短影音企劃與剪輯\n字幕、調色、混音\nPremiere Pro、After Effects\nCapCut、DaVinci Resolve" },
+    { "id": "marketing", "name": "行銷", "skills": "社群經營與內容排程\n廣告投放與素材測試\nMeta 廣告、Google Ads\nGA4 成效報告" }
   ],
   "works": [
     {
       "slug": "campaign-visual",
-      "title": "發布測試",
+      "title": "檔期主視覺",
       "field": "design",
       "ratio": "16:9",
-      "cover": "content/media/publish-check.png",
+      "cover": "",
       "summary": "範例作品。用一到兩句話說明這件作品替誰做、要解決什麼問題。",
       "client": "客戶或品牌名稱",
       "year": "2026",
@@ -45,28 +33,13 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "要解決的事",
-          "body": "寫下當時的狀況與限制，例如檔期時間、預算、受眾，或品牌原本遇到的困難。"
-        },
-        {
-          "heading": "怎麼做",
-          "body": "說明你做了哪些判斷，為什麼這樣安排畫面。\n附上過程圖會比長篇文字更有說服力。"
-        },
-        {
-          "heading": "結果",
-          "body": "寫下上線後發生的事。有數字就放在上方的成效欄位。"
-        }
+        { "heading": "要解決的事", "body": "寫下當時的狀況與限制，例如檔期時間、預算、受眾，或品牌原本遇到的困難。" },
+        { "heading": "怎麼做", "body": "說明你做了哪些判斷，為什麼這樣安排畫面。\n附上過程圖會比長篇文字更有說服力。" },
+        { "heading": "結果", "body": "寫下上線後發生的事。有數字就放在上方的成效欄位。" }
       ],
       "metrics": [
-        {
-          "value": "00%",
-          "label": "觸及成長"
-        },
-        {
-          "value": "00 款",
-          "label": "延伸素材"
-        }
+        { "value": "00%", "label": "觸及成長" },
+        { "value": "00 款", "label": "延伸素材" }
       ],
       "images": [],
       "hidden": false
@@ -85,24 +58,12 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "前三秒",
-          "body": "說明開場怎麼設計，以及為什麼這樣能留住觀眾。"
-        },
-        {
-          "heading": "節奏",
-          "body": "說明剪輯節奏、字幕與聲音的安排。"
-        }
+        { "heading": "前三秒", "body": "說明開場怎麼設計，以及為什麼這樣能留住觀眾。" },
+        { "heading": "節奏", "body": "說明剪輯節奏、字幕與聲音的安排。" }
       ],
       "metrics": [
-        {
-          "value": "00 萬",
-          "label": "總觀看數"
-        },
-        {
-          "value": "00 秒",
-          "label": "平均觀看時間"
-        }
+        { "value": "00 萬", "label": "總觀看數" },
+        { "value": "00 秒", "label": "平均觀看時間" }
       ],
       "images": [],
       "hidden": false
@@ -121,20 +82,11 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "測試方法",
-          "body": "列出變因，例如主標、畫面、行動呼籲或受眾。"
-        },
-        {
-          "heading": "學到的事",
-          "body": "寫下哪個假設成立、哪個不成立，以及下一輪怎麼調整。"
-        }
+        { "heading": "測試方法", "body": "列出變因，例如主標、畫面、行動呼籲或受眾。" },
+        { "heading": "學到的事", "body": "寫下哪個假設成立、哪個不成立，以及下一輪怎麼調整。" }
       ],
       "metrics": [
-        {
-          "value": "0.0",
-          "label": "廣告投資報酬率"
-        }
+        { "value": "0.0", "label": "廣告投資報酬率" }
       ],
       "images": [],
       "hidden": false
@@ -153,10 +105,7 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "版型規則",
-          "body": "說明字級、留白、色彩與圖片的使用規則。"
-        }
+        { "heading": "版型規則", "body": "說明字級、留白、色彩與圖片的使用規則。" }
       ],
       "metrics": [],
       "images": [],
@@ -176,10 +125,7 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "拍攝與剪輯",
-          "body": "說明鏡頭安排、段落結構與調色方向。"
-        }
+        { "heading": "拍攝與剪輯", "body": "說明鏡頭安排、段落結構與調色方向。" }
       ],
       "metrics": [],
       "images": [],
@@ -199,16 +145,10 @@
       "video": "",
       "link": "",
       "story": [
-        {
-          "heading": "內容方向",
-          "body": "說明內容主題怎麼分配，以及各平台之間的差異。"
-        }
+        { "heading": "內容方向", "body": "說明內容主題怎麼分配，以及各平台之間的差異。" }
       ],
       "metrics": [
-        {
-          "value": "0,000",
-          "label": "新增追蹤"
-        }
+        { "value": "0,000", "label": "新增追蹤" }
       ],
       "images": [],
       "hidden": false
@@ -220,11 +160,7 @@
       "company": "公司名稱",
       "start": "2024",
       "end": "至今",
-      "fields": [
-        "design",
-        "edit",
-        "marketing"
-      ],
+      "fields": ["design", "edit", "marketing"],
       "body": "負責哪些平台與內容，產出頻率如何。\n主導過的專案，以及你在其中做的決定。\n可以量化的成果，例如觸及、轉換或製作時間。"
     },
     {
@@ -232,9 +168,7 @@
       "company": "公司名稱",
       "start": "2022",
       "end": "2024",
-      "fields": [
-        "edit"
-      ],
+      "fields": ["edit"],
       "body": "影片類型、每月支數與合作對象。\n改善過的流程，例如素材命名、字幕或審片方式。"
     },
     {
@@ -242,40 +176,21 @@
       "company": "公司名稱",
       "start": "2020",
       "end": "2022",
-      "fields": [
-        "design",
-        "marketing"
-      ],
+      "fields": ["design", "marketing"],
       "body": "負責的檔期、版型與廣告素材。\n和業務、工程或外部夥伴合作的方式。"
     }
   ],
   "education": [
-    {
-      "school": "學校名稱",
-      "degree": "科系與學位",
-      "period": "2016 – 2020"
-    }
+    { "school": "學校名稱", "degree": "科系與學位", "period": "2016 – 2020" }
   ],
   "contact": {
     "heading": "有案子或職缺，寫信給我",
     "email": "hello@example.com",
     "links": [
-      {
-        "label": "Instagram",
-        "url": "https://www.instagram.com/"
-      },
-      {
-        "label": "YouTube",
-        "url": "https://www.youtube.com/"
-      },
-      {
-        "label": "Behance",
-        "url": "https://www.behance.net/"
-      },
-      {
-        "label": "LinkedIn",
-        "url": "https://www.linkedin.com/"
-      }
+      { "label": "Instagram", "url": "https://www.instagram.com/" },
+      { "label": "YouTube", "url": "https://www.youtube.com/" },
+      { "label": "Behance", "url": "https://www.behance.net/" },
+      { "label": "LinkedIn", "url": "https://www.linkedin.com/" }
     ]
   }
 }
