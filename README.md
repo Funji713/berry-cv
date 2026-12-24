@@ -2,6 +2,7 @@
 
 - 網站：https://funji713.github.io/berry-cv/
 - 編輯：https://funji713.github.io/berry-cv/edit/ （網站最下方也有「編輯網站」）
+- 三款候選風格：[A 留白](https://funji713.github.io/berry-cv/a/)、[B 放映](https://funji713.github.io/berry-cv/b/)、[D 聊天](https://funji713.github.io/berry-cv/d/)，[切換比較](https://funji713.github.io/berry-cv/styles/)
 
 ## 更新內容
 
@@ -33,6 +34,7 @@
 | `src/render.js` | 版面，網站與編輯預覽共用 |
 | `src/site.css` | 樣式，顏色集中在最上面 |
 | `src/edit/` | 編輯頁 |
+| `design-options/` | 三款候選風格。作品範例在 `content.json`，名字、履歷與聯絡方式取自 `content/site.json` |
 | `build.mjs` | 產生靜態網頁，沒有任何套件相依 |
 
 在自己的電腦預覽（需要 Node.js 20.19 以上）：

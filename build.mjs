@@ -79,6 +79,17 @@ export async function build() {
       await writeFile(path, page.replaceAll('{{API}}', info.api).replaceAll('{{FONTS}}', FONT_URL.replaceAll('&', '&amp;')));
     }
   }
+  // 三款候選風格：/a/、/b/、/d/，比較頁在 /styles/
+  const { renderStyles } = await import(`./design-options/make.mjs?t=${Date.now()}`);
+  const samples = JSON.parse(await readFile(join(root, 'design-options/content.json'), 'utf8'));
+  const { index, ...styles } = renderStyles(samples, data, { assets: '../styles/', href: (k) => `../${k}/` });
+  for (const [path, page] of Object.entries({ ...styles, styles: index })) {
+    await mkdir(join(dist, path), { recursive: true });
+    await writeFile(join(dist, path, 'index.html'), page);
+  }
+  await cp(join(root, 'design-options/viewer.js'), join(dist, 'styles/viewer.js'));
+  await cp(join(root, 'design-options/media'), join(dist, 'styles/media'), { recursive: true });
+
   await writeFile(join(dist, 'build.json'), JSON.stringify({ ...info, siteUrl: url }, null, 2));
   await writeFile(join(dist, '.nojekyll'), '');
   await writeFile(join(dist, '404.html'), `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>找不到這一頁</title><link rel="stylesheet" href="${url}assets/site.css"><main style="padding:12vh var(--edge)"><h1 style="font-size:3rem">這一頁已經移走了</h1><p style="margin:1rem 0 2rem">作品可能改了網址。</p><a class="button" href="${url}#works">看全部作品</a></main></html>`);
@@ -86,13 +97,13 @@ export async function build() {
     const urls = ['', ...works.map((w) => `works/${w.slug}/`)].map((p) => `<url><loc>${url}${p}</loc></url>`).join('');
     await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   }
-  return works.length + 1;
+  return works.length + 1 + Object.keys(styles).length + 1;
 }
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.xml': 'application/xml',
+  '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4', '.xml': 'application/xml',
 };
 
 function serve(port) {
@@ -105,7 +116,13 @@ function serve(port) {
         path = join(path, 'index.html');
       }
       const body = await readFile(path);
-      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
+      const head = { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+      // 影片需要分段讀取才能循環與拖曳
+      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '') || [];
+      if (from !== undefined && Number(from) < body.length) {
+        const part = body.subarray(Number(from), to ? Number(to) + 1 : undefined);
+        res.writeHead(206, { ...head, 'content-range': `bytes ${from}-${Number(from) + part.length - 1}/${body.length}` }).end(part);
+      } else res.writeHead(200, head).end(body);
     } catch {
       res.writeHead(404, { 'content-type': TYPES['.html'] }).end(await readFile(join(dist, '404.html')).catch(() => 'Not found'));
     }
@@ -116,7 +133,7 @@ function serve(port) {
     clearTimeout(timer);
     timer = setTimeout(() => build().then((n) => console.log(`已重建 ${n} 頁`), (e) => console.error(`重建失敗：${e.message}`)), 150);
   };
-  for (const dir of ['content', 'src']) watch(join(root, dir), { recursive: true }, again);
+  for (const dir of ['content', 'src', 'design-options']) watch(join(root, dir), { recursive: true }, again);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
