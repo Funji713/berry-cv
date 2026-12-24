@@ -1,0 +1,6 @@
+html { scroll-behavior: auto; }
+[data-edit] { cursor: pointer; }
+[data-edit]:hover:not(:has([data-edit]:hover)) { outline: 3px dashed var(--ink); outline-offset: 4px; }
+.board [data-edit]:hover, .frame[data-edit]:hover, .contact [data-edit]:hover { outline-offset: -3px; }
+.board [data-edit]:hover:not(:has([data-edit]:hover)), .frame[data-edit]:hover { outline-color: #fff; }
+.edit-entry { visibility: hidden; }

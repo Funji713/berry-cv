@@ -1,0 +1,11 @@
+{
+  "name": "berry-cv",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node --test"
+  }
+}

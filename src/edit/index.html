@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https:; connect-src 'self' {{API}}; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>編輯網站</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{FONTS}}">
+<link rel="stylesheet" href="editor.css">
+<script type="module" src="editor.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="../">回到網站</a>
+  <p class="status" id="status" role="status"></p>
+  <button type="button" class="ghost" id="discard" hidden>放棄變更</button>
+  <button type="button" class="ghost narrow" id="toggle-preview" aria-pressed="false">預覽</button>
+  <button type="button" class="primary" id="publish">發布</button>
+</header>
+
+<div class="panel">
+  <nav class="tabs" id="tabs" aria-label="編輯區塊"></nav>
+  <main class="form" id="form" tabindex="-1"></main>
+</div>
+
+<section class="stage" aria-label="預覽">
+  <div class="devices" role="group" aria-label="預覽寬度">
+    <button type="button" data-width="1280" aria-pressed="true">電腦</button>
+    <button type="button" data-width="390" aria-pressed="false">手機</button>
+  </div>
+  <div class="screen" id="screen"><iframe id="preview" src="preview.html" title="網站預覽"></iframe></div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<dialog id="connect" aria-labelledby="connect-title">
+  <form id="connect-form" method="post">
+    <h1 id="connect-title">連結 GitHub</h1>
+    <ol>
+      <li><a id="token-link" target="_blank" rel="noopener">開啟 GitHub 的權杖頁面</a>，名稱和權限已經填好。</li>
+      <li>在 Repository access 選 <b>Only select repositories</b>，勾選 <b id="repo-name"></b>。</li>
+      <li>按最下方的 <b>Generate token</b>，把產生的權杖貼到這裡。</li>
+    </ol>
+    <label for="token">權杖</label>
+    <input id="token" name="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="connect-error">
+    <p class="error" id="connect-error" role="alert"></p>
+    <label class="check"><input type="checkbox" id="remember"> 在這台裝置保持連結</label>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>取消</button>
+      <button type="submit" class="primary" id="connect-submit">連結</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-body">
+  <form method="dialog">
+    <h1 id="ask-title"></h1>
+    <p id="ask-body"></p>
+    <div class="row end" id="ask-actions"></div>
+  </form>
+</dialog>
+</body>
+</html>
