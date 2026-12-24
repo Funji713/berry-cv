@@ -5,6 +5,23 @@ const MAX_GIF = 8 * 1024 * 1024;
 
 const toBlob = (canvas, type, quality) => new Promise((ok) => { canvas.toBlob(ok, type, quality); });
 
+export async function encode(canvas) {
+  const blob = await toBlob(canvas, 'image/webp', 0.86);
+  if (blob?.type === 'image/webp') return blob;
+  // 不支援 WebP 編碼的瀏覽器會退回 PNG，改用 JPEG 避免檔案過大
+  const pen = canvas.getContext('2d');
+  pen.globalCompositeOperation = 'destination-over';
+  pen.fillStyle = '#fff'; // JPEG 沒有透明度，先墊白底
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  return toBlob(canvas, 'image/jpeg', 0.88);
+}
+
+export function mediaPath(type) {
+  const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'video/mp4': 'mp4' }[type];
+  const month = new Date().toISOString().slice(0, 7).replace('-', '');
+  return `${MEDIA_DIR}/${month}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+}
+
 // 縮到長邊 2000px 並轉成 WebP；重新編碼同時會去掉照片裡的拍攝地點等資訊。GIF 保留原檔以免失去動畫。
 export async function prepareImage(file) {
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
@@ -31,18 +48,8 @@ export async function prepareImage(file) {
     pen.imageSmoothingQuality = 'high';
     pen.drawImage(bitmap, 0, 0, w, h);
     bitmap.close();
-    blob = await toBlob(canvas, 'image/webp', 0.86);
-    // 不支援 WebP 編碼的瀏覽器會退回 PNG，改用 JPEG 避免檔案過大
-    if (!blob || blob.type !== 'image/webp') {
-      pen.globalCompositeOperation = 'destination-over';
-      pen.fillStyle = '#fff'; // JPEG 沒有透明度，先墊白底
-      pen.fillRect(0, 0, w, h);
-      blob = await toBlob(canvas, 'image/jpeg', 0.88);
-    }
+    blob = await encode(canvas);
     if (!blob) throw new Error(`「${file.name}」處理失敗，請換一張試試。`);
   }
-  const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/gif': 'gif' }[blob.type];
-  const id = crypto.randomUUID().slice(0, 8);
-  const month = new Date().toISOString().slice(0, 7).replace('-', '');
-  return { path: `${MEDIA_DIR}/${month}-${id}.${ext}`, blob, w, h };
+  return { path: mediaPath(blob.type), blob, w, h };
 }

@@ -1,5 +1,3 @@
 dist/
 node_modules/
 .claude/
-design-options/*.html
-design-options/overview.jpg

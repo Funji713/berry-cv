@@ -68,7 +68,7 @@ export function createClient({ api, owner, repo, branch, token, fetch = (...args
 
     load: () => readContent(branch),
 
-    // media: Map<path, Blob>；remove: 這次不再使用的圖片路徑
+    // media: Map<path, Blob>；remove: 這次不再使用的檔案路徑
     async publish({ text, baseText, media = new Map(), remove = [], message, author, force = false, onStep = () => {} }) {
       const ref = await call('GET', `${base}/git/ref/heads/${branch}`);
       const parent = ref.object.sha;
@@ -82,7 +82,7 @@ export function createClient({ api, owner, repo, branch, token, fetch = (...args
       const tree = [];
       let done = 0;
       for (const [path, file] of media) {
-        onStep({ step: 'images', done, total: media.size });
+        onStep({ step: 'files', done, total: media.size });
         tree.push(entry(path, await blob(new Uint8Array(await file.arrayBuffer()))));
         done += 1;
       }

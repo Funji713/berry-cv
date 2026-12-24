@@ -50,6 +50,7 @@ function check(data) {
 export async function build() {
   // 每次重新載入，預覽伺服器才會吃到 render.js 的修改
   const { FONT_URL, normalize, renderDocument } = await import(`./src/render.js?t=${Date.now()}`);
+  const { LOOKS, renderCompare, renderLookDocument } = await import(`./src/styles.js?t=${Date.now()}`);
   const text = await readFile(join(root, 'content/site.json'), 'utf8');
   const data = normalize(JSON.parse(text));
   check(data);
@@ -69,7 +70,7 @@ export async function build() {
   const works = data.works.filter((w) => !w.hidden);
   for (const work of works) await page(`works/${work.slug}`, { page: 'work', slug: work.slug, root: '../../' });
 
-  for (const file of ['site.css', 'site.js', 'render.js', 'favicon.svg']) await cp(join(root, 'src', file), join(dist, 'assets', file));
+  for (const file of ['site.css', 'site.js', 'render.js', 'styles.js', 'viewer.js', 'favicon.svg', 'avatar.webp']) await cp(join(root, 'src', file), join(dist, 'assets', file));
   await cp(join(root, 'content'), join(dist, 'content'), { recursive: true, filter: (p) => !p.endsWith('.gitkeep') });
   await cp(join(root, 'src/edit'), join(dist, 'edit'), { recursive: true });
   for (const file of ['index.html', 'preview.html']) {
@@ -80,15 +81,11 @@ export async function build() {
     }
   }
   // 三款候選風格：/a/、/b/、/d/，比較頁在 /styles/
-  const { renderStyles } = await import(`./design-options/make.mjs?t=${Date.now()}`);
-  const samples = JSON.parse(await readFile(join(root, 'design-options/content.json'), 'utf8'));
-  const { index, ...styles } = renderStyles(samples, data, { assets: '../styles/', href: (k) => `../${k}/` });
-  for (const [path, page] of Object.entries({ ...styles, styles: index })) {
+  const look = { assets: '../assets/', media: (p) => `../${p}` };
+  for (const [path, page] of [...LOOKS.map(({ id }) => [id, renderLookDocument(id, data, look)]), ['styles', renderCompare(data, look)]]) {
     await mkdir(join(dist, path), { recursive: true });
     await writeFile(join(dist, path, 'index.html'), page);
   }
-  await cp(join(root, 'design-options/viewer.js'), join(dist, 'styles/viewer.js'));
-  await cp(join(root, 'design-options/media'), join(dist, 'styles/media'), { recursive: true });
 
   await writeFile(join(dist, 'build.json'), JSON.stringify({ ...info, siteUrl: url }, null, 2));
   await writeFile(join(dist, '.nojekyll'), '');
@@ -97,7 +94,7 @@ export async function build() {
     const urls = ['', ...works.map((w) => `works/${w.slug}/`)].map((p) => `<url><loc>${url}${p}</loc></url>`).join('');
     await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   }
-  return works.length + 1 + Object.keys(styles).length + 1;
+  return works.length + 1 + LOOKS.length + 1;
 }
 
 const TYPES = {
@@ -133,7 +130,7 @@ function serve(port) {
     clearTimeout(timer);
     timer = setTimeout(() => build().then((n) => console.log(`已重建 ${n} 頁`), (e) => console.error(`重建失敗：${e.message}`)), 150);
   };
-  for (const dir of ['content', 'src', 'design-options']) watch(join(root, dir), { recursive: true }, again);
+  for (const dir of ['content', 'src']) watch(join(root, dir), { recursive: true }, again);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

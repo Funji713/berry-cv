@@ -1,6 +1,8 @@
 import { FIELD_IDS, RATIOS, normalize, parseVideo, ratioValue, safeUrl } from '../assets/render.js';
 import { MEDIA_DIR, createClient, sameContent } from './github.js';
+import { LOOKS } from '../assets/styles.js';
 import { prepareImage } from './images.js';
+import { prepareVideo } from './videos.js';
 import { clearDraft, loadDraft, saveDraft } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,10 +13,12 @@ const state = {
   data: null,
   sourceText: '', // GitHub 上的原文，發布時用來判斷有沒有被別處更新
   baseText: '',   // 補齊欄位後的同一份內容，用來判斷有沒有變更
-  media: new Map(), // 還沒發布的圖片：path → { blob, url }
+  media: new Map(), // 還沒發布的圖片與影片：path → { blob, url }
   tab: 'home',
   work: -1,
-  section: 'top',
+  look: '',         // 預覽的版本，空字串是目前首頁
+  lastLook: LOOKS[0].id,
+  spot: '',         // 正在編輯的作品，預覽會捲到它
   busy: false,
 };
 
@@ -48,10 +52,14 @@ const iconButton = (name, label, props) =>
   h('button', { type: 'button', class: 'icon', 'aria-label': label, title: label, ...props }, icon(name));
 
 const get = (path) => path.split('.').reduce((o, k) => o?.[k], state.data);
+// 檔案處理完時清單可能已經換過順序，所以先拿到那一件本身，不靠編號
+const holder = (path) => {
+  const cut = path.lastIndexOf('.');
+  return [get(path.slice(0, cut)), path.slice(cut + 1)];
+};
 const set = (path, value) => {
-  const keys = path.split('.');
-  const last = keys.pop();
-  keys.reduce((o, k) => o[k], state.data)[last] = value;
+  const [owner, key] = holder(path);
+  owner[key] = value;
 };
 const serialize = () => `${JSON.stringify(state.data, null, 2)}\n`;
 const isDirty = () => !sameContent(serialize(), state.baseText);
@@ -88,7 +96,10 @@ let draftTimer;
 let previewTimer;
 let ready = false;
 
-function changed({ rerender = false } = {}) {
+const spotOf = (path) => path.match(/^(reels|posts|threads|videos)\.\d+/)?.[0] || '';
+
+function changed({ rerender = false, at = '' } = {}) {
+  state.spot = spotOf(at);
   updateStatus();
   clearTimeout(draftTimer);
   draftTimer = setTimeout(storeDraft, 400);
@@ -121,11 +132,18 @@ function schedulePreview(section) {
 function sendPreview(section) {
   if (!ready) return;
   const media = Object.fromEntries([...state.media].map(([path, m]) => [path, m.url]));
-  const work = state.tab === 'works' ? state.data.works[state.work] : null;
+  const work = !state.look && state.tab === 'works' ? state.data.works[state.work] : null;
   frame.contentWindow.postMessage(
-    { type: 'render', data: state.data, media, page: work ? 'work' : 'home', slug: work?.slug, section },
+    { type: 'render', data: state.data, media, look: state.look, page: work ? 'work' : 'home', slug: work?.slug, section, spot: state.spot },
     location.origin,
   );
+  state.spot = '';
+}
+
+function setLook(look) {
+  state.look = look;
+  if (look) state.lastLook = look;
+  for (const b of $('looks').children) b.setAttribute('aria-pressed', String(b.dataset.look === look));
 }
 
 /* ---------- 欄位 ---------- */
@@ -159,7 +177,7 @@ function text(label, path, { type = 'text', rows = false, required = false, hint
     set(path, input.value);
     onchange?.(input.value);
     if (error.textContent) showProblem();
-    changed();
+    changed({ at: path });
   });
   input.addEventListener('blur', showProblem);
   return h('div', { class: 'field' },
@@ -184,21 +202,35 @@ function toggle(label, path) {
     h('input', { type: 'checkbox', 'data-path': path, checked: get(path) === true, onchange: (e) => { set(path, e.target.checked); changed(); } }), label);
 }
 
-async function addImages(files, onReady) {
+const keep = ({ path, blob }) => state.media.set(path, { blob, url: URL.createObjectURL(blob) });
+
+// 注音等輸入法選字到一半時重畫欄位會吃掉字，等選完再畫
+let composing = false;
+$('form').addEventListener('compositionstart', () => { composing = true; });
+$('form').addEventListener('compositionend', () => { composing = false; });
+const typed = () => composing && new Promise((ok) => { $('form').addEventListener('compositionend', () => setTimeout(ok), { once: true }); });
+
+async function addFiles(files, { prepare = prepareImage, onReady, at }) {
+  if (prepare === prepareVideo) toast('正在處理影片');
+  let failed = false;
   for (const file of files) {
     try {
-      const image = await prepareImage(file);
-      state.media.set(image.path, { blob: image.blob, url: URL.createObjectURL(image.blob) });
-      onReady(image);
-    } catch (error) { toast(error.message); }
+      const ready = await prepare(file);
+      keep(ready);
+      if (ready.poster) keep(ready.poster);
+      onReady(ready);
+    } catch (error) { failed = true; toast(error.message); }
   }
-  changed({ rerender: true });
+  if (prepare === prepareVideo && !failed) $('toast').hidden = true;
+  await typed();
+  changed({ rerender: true, at });
 }
 
-function picker(label, { multiple = false, onReady }) {
+const IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
+function picker(label, options) {
   const input = h('input', {
-    type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif', multiple,
-    onchange: () => addImages([...input.files], onReady),
+    type: 'file', accept: options.accept || IMAGES, multiple: options.multiple, 'data-path': options.field,
+    onchange: () => addFiles([...input.files], options),
   });
   return h('label', { class: 'file' }, label, input);
 }
@@ -212,20 +244,49 @@ function dropZone(options, ...children) {
       e.preventDefault();
       zone.classList.remove('over');
       const files = [...e.dataTransfer.files];
-      if (files.length) addImages(options.multiple ? files : files.slice(0, 1), options.onReady);
+      if (files.length) addFiles(options.multiple ? files : files.slice(0, 1), options);
     },
   }, ...children);
   return zone;
 }
 
-function image(label, path, { onReady } = {}) {
+function image(label, path, { onReady, fallback = '' } = {}) {
   const value = get(path);
-  const options = { onReady: (img) => { set(path, img.path); onReady?.(img); } };
+  const shown = value ? mediaUrl(value) : fallback;
+  const [owner, key] = holder(path);
+  const options = { at: path, field: path, onReady: (img) => { owner[key] = img.path; onReady?.(img); } };
   return h('div', { class: 'field' }, h('span', { class: 'label' }, label),
     dropZone(options,
-      value && h('img', { src: mediaUrl(value), alt: '' }),
-      picker(value ? '換一張' : '選擇或拖放圖片', options),
-      value && h('button', { type: 'button', class: 'ghost', 'data-path': path, onclick: () => { set(path, ''); changed({ rerender: true }); } }, '移除')));
+      shown && h('img', { src: shown, alt: '' }),
+      picker(shown ? '換一張' : '選擇或拖放圖片', options),
+      value && h('button', { type: 'button', class: 'ghost', onclick: () => { set(path, ''); changed({ rerender: true, at: path }); } }, '移除')));
+}
+
+function video(label, path) {
+  const item = get(path);
+  const options = {
+    at: path, field: `${path}.file`, accept: 'video/mp4,video/quicktime,.mp4,.mov', prepare: prepareVideo,
+    onReady: (v) => Object.assign(item, { file: v.path, w: v.w, h: v.h, poster: v.poster.path }),
+  };
+  return h('div', { class: 'field' }, h('span', { class: 'label' }, label),
+    dropZone(options,
+      item.file && h('img', { src: mediaUrl(item.poster), alt: '' }),
+      picker(item.file ? '換一支' : '選擇或拖放影片', options),
+      item.file && h('button', {
+        type: 'button', class: 'ghost',
+        onclick: () => { Object.assign(item, { file: '', w: 0, h: 0, poster: '' }); changed({ rerender: true, at: path }); },
+      }, '移除')));
+}
+
+function gallery(label, path) {
+  const images = get(path);
+  const options = { multiple: true, at: path, field: path, onReady: ({ path: src, w, h: height }) => images.push({ src, w, h: height }) };
+  return h('div', { class: 'field' }, h('span', { class: 'label' }, label),
+    images.map((img, i) => h('div', { class: 'shot' },
+      h('img', { src: mediaUrl(img.src), alt: `第 ${i + 1} 張` }),
+      moveButtons(path, i, images.length, `第 ${i + 1} 張`),
+      iconButton('remove', `刪除第 ${i + 1} 張`, { onclick: () => removeItem(path, i, `第 ${i + 1} 張`) }))),
+    dropZone(options, picker('選擇或拖放圖片', options)));
 }
 
 /* ---------- 可增減、排序的清單 ---------- */
@@ -235,7 +296,7 @@ const opened = new WeakSet();
 function moveItem(path, from, to) {
   const list = get(path);
   list.splice(to, 0, ...list.splice(from, 1));
-  changed({ rerender: true });
+  changed({ rerender: true, at: `${path}.${to}` });
 }
 function focusMove(path, index, direction) {
   const target = $('form').querySelector(`[data-move="${path}.${index}.${direction}"]`);
@@ -251,45 +312,60 @@ const moveButtons = (path, index, length, name) => ['up', 'down'].map((dir) => {
 function removeItem(path, index, name) {
   const list = get(path);
   const [item] = list.splice(index, 1);
-  changed({ rerender: true });
+  changed({ rerender: true, at: path });
   toast(`已刪除「${name}」`, h('button', {
     type: 'button',
     onclick: () => { list.splice(Math.min(index, list.length), 0, item); $('toast').hidden = true; changed({ rerender: true }); },
   }, '復原'));
 }
 
-function list(path, { titleOf, untitled, fields, add, blank }) {
+// first：新的一件放最前面，新增按鈕也在最上面
+function list(path, { titleOf, untitled, thumbOf, fields, add, blank, first = false }) {
   const items = get(path);
-  return h('div', { class: 'list' },
+  const adder = add && h('button', {
+    type: 'button', class: first ? 'primary' : '',
+    onclick: () => {
+      const item = blank();
+      const at = `${path}.${first ? 0 : items.length}`;
+      items[first ? 'unshift' : 'push'](item);
+      opened.add(item);
+      changed({ rerender: true, at });
+      $('form').querySelector(`[data-item="${at}"] :is(input, textarea)`)?.focus();
+    },
+  }, add);
+  return h('div', { class: 'list' }, first && adder,
     items.map((item, i) => {
       const title = () => titleOf(item) || untitled;
       const name = h('span', {}, title());
+      const thumb = thumbOf && h('i', { class: 'mini' });
+      const refresh = () => {
+        name.textContent = title();
+        const src = thumbOf?.(item);
+        if (thumb) thumb.style.backgroundImage = src ? `url("${src}")` : '';
+      };
+      refresh();
       return h('div', { class: 'item' },
         h('details', {
           'data-item': `${path}.${i}`, open: opened.has(item),
           ontoggle: (e) => { if (e.target.open) opened.add(item); else opened.delete(item); },
-        }, h('summary', {}, name), h('div', { class: 'item-body' }, fields(`${path}.${i}`, () => { name.textContent = title(); }))),
+        }, h('summary', {
+          onclick: (e) => { if (!e.currentTarget.parentElement.open) { state.spot = spotOf(`${path}.${i}`); if (state.spot) schedulePreview(); } },
+        }, thumb, name), h('div', { class: 'item-body' }, fields(`${path}.${i}`, refresh))),
         h('div', { class: 'item-tools' },
           moveButtons(path, i, items.length, `「${title()}」`),
           iconButton('remove', `刪除「${title()}」`, { onclick: () => removeItem(path, i, title()) })));
     }),
-    add && h('button', {
-      type: 'button',
-      onclick: () => {
-        const item = blank();
-        items.push(item);
-        opened.add(item);
-        changed({ rerender: true });
-        $('form').querySelector(`[data-item="${path}.${items.length - 1}"] :is(input, textarea)`)?.focus();
-      },
-    }, add));
+    !first && adder);
 }
 
 /* ---------- 各分頁 ---------- */
 
 const TABS = {
   home: { name: '首頁', section: 'top', render: homeForm },
-  works: { name: '作品', section: 'works', render: worksForm },
+  reels: { name: 'Reels', section: 'reels', render: reelsForm, look: true },
+  posts: { name: '貼文', section: 'posts', render: postsForm, look: true },
+  videos: { name: '影片', section: 'videos', render: videosForm, look: true },
+  works: { name: '作品', section: 'works', render: worksForm, look: false },
   resume: { name: '履歷', section: 'resume', render: resumeForm },
   contact: { name: '聯絡', section: 'contact', render: contactForm },
   settings: { name: '設定', section: 'top', render: settingsForm },
@@ -313,6 +389,73 @@ function homeForm() {
   ];
 }
 
+/* ---------- Reels、貼文、影片 ---------- */
+
+function newId(prefix) {
+  const used = new Set([...state.data.reels, ...state.data.posts, ...state.data.videos].map((x) => x.id));
+  let id;
+  do { id = `${prefix}-${crypto.randomUUID().slice(0, 6)}`; } while (used.has(id));
+  return id;
+}
+const blankClip = (prefix) => () => ({ id: newId(prefix), title: '', file: '', w: 0, h: 0, poster: '', cover: '', link: '', note: '' });
+const clipThumb = (x) => {
+  const own = x.cover || x.poster;
+  return own ? mediaUrl(own) : parseVideo(x.link)?.thumb;
+};
+const noteField = (at) => text('說明', `${at}.note`, { rows: true, hint: '點開作品時顯示' });
+
+function reelsForm() {
+  return [list('reels', {
+    first: true, add: '新增 Reels', blank: blankClip('r'), titleOf: (x) => x.title, untitled: '未命名的 Reels', thumbOf: clipThumb,
+    fields: (at, refresh) => [
+      video('影片', at),
+      text('標題', `${at}.title`, { required: true, onchange: refresh }),
+      text('Instagram 連結', `${at}.link`, { type: 'url', onchange: refresh }),
+      noteField(at),
+      image('封面', `${at}.cover`, { fallback: get(`${at}.poster`) && mediaUrl(get(`${at}.poster`)) }),
+    ],
+  })];
+}
+
+function postsForm() {
+  return [
+    h('h2', { style: 'margin-top:0' }, 'IG 貼文'),
+    list('posts', {
+      first: true, add: '新增 IG 貼文', blank: () => ({ id: newId('p'), title: '', images: [], link: '', note: '' }),
+      titleOf: (x) => x.title, untitled: '未命名的貼文', thumbOf: (x) => x.images[0] && mediaUrl(x.images[0].src),
+      fields: (at, refresh) => [
+        gallery('圖片', `${at}.images`),
+        text('標題', `${at}.title`, { required: true, onchange: refresh }),
+        text('Instagram 連結', `${at}.link`, { type: 'url' }),
+        noteField(at),
+      ],
+    }),
+    h('h2', { id: 'threads-form' }, 'Threads'),
+    list('threads', {
+      first: true, add: '新增 Threads', blank: () => ({ text: '', link: '' }), titleOf: (x) => x.text.trim(), untitled: '還沒有內容',
+      fields: (at, refresh) => [
+        text('內容', `${at}.text`, { rows: true, required: true, onchange: refresh }),
+        text('Threads 連結', `${at}.link`, { type: 'url' }),
+      ],
+    }),
+  ];
+}
+
+function videosForm() {
+  return [list('videos', {
+    first: true, add: '新增影片', blank: blankClip('v'), titleOf: (x) => x.title, untitled: '未命名的影片', thumbOf: clipThumb,
+    fields: (at, refresh) => [
+      text('YouTube 或 Vimeo 網址', `${at}.link`, { type: 'url', onchange: refresh }),
+      video('或上傳影片檔', at),
+      text('標題', `${at}.title`, { required: true, onchange: refresh }),
+      noteField(at),
+      image('封面', `${at}.cover`, { fallback: clipThumb({ ...get(at), cover: '' }) }),
+    ],
+  })];
+}
+
+/* ---------- 作品頁 ---------- */
+
 const slugProblem = (index) => (value) => {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(value)) return '只能用小寫英文、數字和連字號';
   if (state.data.works.some((w, i) => i !== index && w.slug === value)) return '另一件作品已經用了這個網址';
@@ -327,6 +470,7 @@ function newSlug() {
 function openWork(index) {
   state.tab = 'works';
   state.work = index;
+  setLook('');
   renderForm({ top: true });
   sendPreview();
 }
@@ -491,7 +635,7 @@ async function importBackup(file) {
   try {
     const parsed = JSON.parse(await file.text());
     if (!parsed || !Array.isArray(parsed.works) || !parsed.profile) throw new Error('shape');
-    state.data = normalize(parsed);
+    state.data = normalize({ ...state.data, ...parsed }); // 舊備份沒有的區塊保留現在的內容
     changed({ rerender: true });
     toast('已匯入，確認預覽後再發布');
   } catch { toast('這不是從這裡下載的備份檔，內容沒有變動。'); }
@@ -502,8 +646,16 @@ async function importBackup(file) {
 function renderForm({ top = false } = {}) {
   const form = $('form');
   const y = top ? 0 : form.scrollTop;
+  const active = form.contains(document.activeElement) ? document.activeElement : null;
+  const { selectionStart: from, selectionEnd: to } = active || {};
   form.replaceChildren(...TABS[state.tab].render().filter(Boolean));
   form.scrollTop = y;
+  // 重畫後游標留在原本的欄位
+  const again = active?.dataset.path && form.querySelector(`[data-path="${active.dataset.path}"]`);
+  if (again) {
+    again.focus({ preventScroll: true });
+    if (typeof from === 'number' && again.type !== 'file') again.setSelectionRange(from, to);
+  }
   $('tabs').replaceChildren(...Object.entries(TABS).map(([id, tab]) =>
     h('button', { type: 'button', 'aria-current': state.tab === id ? 'page' : null, 'data-tab': id, onclick: () => openTab(id) }, tab.name)));
 }
@@ -511,12 +663,16 @@ function renderForm({ top = false } = {}) {
 function openTab(id) {
   state.tab = id;
   state.work = -1;
+  if (TABS[id].look === true && !state.look) setLook(state.lastLook);
+  if (TABS[id].look === false) setLook('');
   renderForm({ top: true });
   sendPreview(TABS[id].section);
   $('tabs').querySelector(`[data-tab="${id}"]`).focus();
 }
 
 // 點預覽 → 找到對應欄位並聚焦
+const TAB_OF = { reels: 'reels', posts: 'posts', threads: 'posts', videos: 'videos', contact: 'contact', jobs: 'resume', education: 'resume' };
+
 function openPath(path) {
   const [root, index, key] = path.split('.');
   document.body.classList.remove('is-preview');
@@ -526,10 +682,12 @@ function openPath(path) {
     if (state.tab !== 'works' || state.work !== Number(index)) openWork(Number(index));
     if (!key) focus = `${path}.title`;
   } else {
-    const tab = root === 'contact' ? 'contact' : root === 'jobs' || root === 'education' || key === 'skills' ? 'resume' : 'home';
-    state.tab = tab;
+    state.tab = key === 'skills' ? 'resume' : TAB_OF[root] || 'home';
     state.work = -1;
-    if (root === 'jobs' || root === 'education') opened.add(get(path));
+    const item = path.match(/^((reels|posts|threads|videos|jobs|education)|contact\.links)\.\d+/)?.[0];
+    if (item) opened.add(get(item));
+    if (TABS[state.tab].look && !state.look) { setLook(state.lastLook); schedulePreview(TABS[state.tab].section); }
+    if (item === path && TABS[state.tab].look) focus = `${path}.${root === 'threads' ? 'text' : 'title'}`;
     renderForm();
   }
   const form = $('form');
@@ -603,6 +761,22 @@ function connect(message = '') {
 function firstProblem() {
   const { data } = state;
   if (!data.profile.name.trim()) return { path: 'profile.name', message: '請填寫名字' };
+  const pieces = [
+    ['reels', '一支 Reels', 'file', '還沒有影片', (x) => x.file || (x.cover && x.link.trim())],
+    ['posts', '一則 IG 貼文', 'images', '還沒有圖片', (x) => x.images.length],
+    ['videos', '一支影片', 'link', '需要影片檔，或 YouTube、Vimeo 網址', (x) => x.file || ['embed', 'file'].includes(parseVideo(x.link)?.kind)],
+  ];
+  for (const [key, what, field, missing, complete] of pieces) {
+    for (const [i, item] of data[key].entries()) {
+      if (!item.title.trim()) return { path: `${key}.${i}.title`, message: `有${what}還沒有標題` };
+      if (item.link.trim() && !safeUrl(item.link)) return { path: `${key}.${i}.link`, message: `「${item.title}」的網址不完整` };
+      if (!complete(item)) return { path: `${key}.${i}.${field}`, message: `「${item.title}」${missing}` };
+    }
+  }
+  for (const [i, item] of data.threads.entries()) {
+    if (!item.text.trim()) return { path: `threads.${i}.text`, message: '有一則 Threads 還沒有內容' };
+    if (item.link.trim() && !safeUrl(item.link)) return { path: `threads.${i}.link`, message: '有一則 Threads 的網址不完整' };
+  }
   for (const [i, work] of data.works.entries()) {
     if (!work.title.trim()) return { path: `works.${i}.title`, message: '有一件作品還沒有標題' };
     const slug = slugProblem(i)(work.slug);
@@ -645,7 +819,6 @@ async function publish({ force = false } = {}) {
   if (state.busy) return;
   const problem = firstProblem();
   if (problem) {
-    if (problem.path.startsWith('contact.links')) opened.add(get(problem.path));
     openPath(problem.path);
     toast(problem.message);
     return;
@@ -664,7 +837,7 @@ async function publish({ force = false } = {}) {
       text: sent, baseText: state.sourceText, media, remove, force,
       message: '從編輯頁更新網站內容',
       author: { name: account.login, email: `${account.id}+${account.login}@users.noreply.github.com` },
-      onStep: ({ step, done, total }) => { $('status').textContent = step === 'images' ? `上傳圖片 ${done + 1}/${total}` : '儲存內容'; },
+      onStep: ({ step, done, total }) => { $('status').textContent = step === 'files' ? `上傳檔案 ${done + 1}/${total}` : '儲存內容'; },
     });
   } catch (error) {
     setBusy('');
@@ -680,7 +853,7 @@ async function publish({ force = false } = {}) {
   setBusy('已儲存，網站更新中');
   const result = await waitUntilLive(commit);
   setBusy('');
-  if (result === 'live') toast('網站已更新', h('a', { href: '../', target: '_blank', rel: 'noopener' }, '看網站'));
+  if (result === 'live') toast('網站已更新', h('a', { href: state.look ? `../${state.look}/` : '../', target: '_blank', rel: 'noopener' }, '看網站'));
   else if (result === 'local') toast('已存到 GitHub');
   else toast('內容已存到 GitHub，但網站還沒更新完成，請稍後重新整理網站確認。');
 }
@@ -742,7 +915,7 @@ async function start() {
   if (draft && !sameContent(draft.text, state.baseText)) {
     // 草稿保留它當初依據的版本，這樣別處若已更新，發布時才會提醒
     adopt(draft.sourceText);
-    state.data = normalize(JSON.parse(draft.text));
+    state.data = normalize({ ...JSON.parse(source), ...JSON.parse(draft.text) }); // 舊草稿沒有的區塊用現在的內容
     for (const [path, blob] of draft.media) state.media.set(path, { blob, url: URL.createObjectURL(blob) });
   }
 
@@ -776,6 +949,11 @@ $('toggle-preview').addEventListener('click', (event) => {
   event.target.setAttribute('aria-pressed', String(on));
   fitPreview();
 });
+$('looks').append(...[{ id: '', name: '目前首頁' }, ...LOOKS].map(({ id, name }) =>
+  h('button', {
+    type: 'button', 'data-look': id, 'aria-pressed': String(id === state.look),
+    onclick: () => { setLook(id); sendPreview(TABS[state.tab].section); },
+  }, name)));
 for (const button of document.querySelectorAll('[data-width]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-width]')) b.setAttribute('aria-pressed', String(b === button));

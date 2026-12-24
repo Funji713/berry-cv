@@ -44,6 +44,25 @@ export const safeUrl = (url) => {
 const str = (v) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
 const arr = (v) => (Array.isArray(v) ? v : []);
 
+// 每件作品要有不重複的代號，點開時的網址才固定
+function identified(list, prefix, shape) {
+  const seen = new Set();
+  return arr(list).map((x) => {
+    const item = x || {};
+    let id = /^[a-z][\w-]*$/i.test(str(item.id)) ? str(item.id) : '';
+    for (let n = 1; !id || seen.has(id); n += 1) id = `${prefix}${n}`;
+    seen.add(id);
+    return { id, title: str(item.title), ...shape(item) };
+  });
+}
+const clip = (x) => ({
+  file: str(x.file), w: Number(x.w) || 0, h: Number(x.h) || 0, poster: str(x.poster), cover: str(x.cover), link: str(x.link), note: str(x.note),
+});
+const post = (x) => ({
+  images: arr(x.images).map((m) => ({ src: str(m?.src), w: Number(m?.w) || 0, h: Number(m?.h) || 0 })).filter((m) => m.src),
+  link: str(x.link), note: str(x.note),
+});
+
 export function normalize(input) {
   const d = input && typeof input === 'object' ? input : {};
   const settings = d.settings || {};
@@ -69,6 +88,10 @@ export function normalize(input) {
       const f = fields.find((x) => x && x.id === id) || {};
       return { id, name: str(f.name) || ['設計', '剪輯', '行銷'][i], skills: str(f.skills) };
     }),
+    reels: identified(d.reels, 'r', clip),
+    posts: identified(d.posts, 'p', post),
+    threads: arr(d.threads).map((t) => ({ text: str(t?.text), link: str(t?.link) })),
+    videos: identified(d.videos, 'v', clip),
     works: arr(d.works).map((w, i) => ({
       slug: str(w.slug) || `work-${i + 1}`,
       title: str(w.title),

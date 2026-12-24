@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https:; connect-src 'self' {{API}}; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https:; media-src blob:; connect-src 'self' {{API}}; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <title>編輯網站</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{FONTS}}">
@@ -27,9 +27,12 @@
 </div>
 
 <section class="stage" aria-label="預覽">
-  <div class="devices" role="group" aria-label="預覽寬度">
-    <button type="button" data-width="1280" aria-pressed="true">電腦</button>
-    <button type="button" data-width="390" aria-pressed="false">手機</button>
+  <div class="devices">
+    <div role="group" aria-label="預覽的版本" id="looks"></div>
+    <div role="group" aria-label="預覽寬度" class="widths">
+      <button type="button" data-width="1280" aria-pressed="true">電腦</button>
+      <button type="button" data-width="390" aria-pressed="false">手機</button>
+    </div>
   </div>
   <div class="screen" id="screen"><iframe id="preview" src="preview.html" title="網站預覽"></iframe></div>
 </section>
