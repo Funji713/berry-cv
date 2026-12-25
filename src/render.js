@@ -1,20 +1,5 @@
 // 內容 JSON → HTML。build.mjs 與編輯頁預覽共用這一份，兩邊看到的結果因此一致。
 
-export const RATIOS = [
-  { id: '3:1', name: '橫幅' },
-  { id: '16:9', name: '橫式影片' },
-  { id: '1:1', name: '方形貼文' },
-  { id: '4:5', name: '直式貼文' },
-  { id: '9:16', name: '短影音' },
-];
-
-export const FIELD_IDS = ['design', 'edit', 'marketing'];
-
-export const ratioValue = (id) => {
-  const [w, h] = String(id).split(':').map(Number);
-  return w > 0 && h > 0 ? w / h : 16 / 9;
-};
-
 /* ---------- 安全的樣板：插入的值一律跳脫 ---------- */
 
 class Safe {
@@ -32,7 +17,8 @@ export const html = (strings, ...values) =>
   new Safe(strings.reduce((out, s, i) => out + s + (i < values.length ? put(values[i]) : ''), ''));
 
 const lines = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
-const paragraphs = (text) => lines(text).map((l) => html`<p>${l}</p>`);
+// 盡量在逗號後面換行
+const phrase = (text) => (text.match(/[^，]+，?/g) || []).map((x) => html`<span class="ph">${x}</span>`);
 
 export const safeUrl = (url) => {
   const value = String(url || '').trim();
@@ -68,7 +54,6 @@ export function normalize(input) {
   const settings = d.settings || {};
   const profile = d.profile || {};
   const contact = d.contact || {};
-  const fields = arr(d.fields);
   return {
     settings: {
       title: str(settings.title),
@@ -76,57 +61,18 @@ export function normalize(input) {
       shareImage: str(settings.shareImage),
       searchable: settings.searchable === true,
     },
-    profile: {
-      name: str(profile.name),
-      intro: str(profile.intro),
-      role: str(profile.role),
-      location: str(profile.location),
-      heroImage: str(profile.heroImage),
-      reel: str(profile.reel),
-    },
-    fields: FIELD_IDS.map((id, i) => {
-      const f = fields.find((x) => x && x.id === id) || {};
-      return { id, name: str(f.name) || ['設計', '剪輯', '行銷'][i], skills: str(f.skills) };
-    }),
+    profile: { name: str(profile.name), intro: str(profile.intro), role: str(profile.role), location: str(profile.location) },
     reels: identified(d.reels, 'r', clip),
+    videos: identified(d.videos, 'v', clip),
     posts: identified(d.posts, 'p', post),
     threads: arr(d.threads).map((t) => ({ text: str(t?.text), link: str(t?.link) })),
-    videos: identified(d.videos, 'v', clip),
-    works: arr(d.works).map((w, i) => ({
-      slug: str(w.slug) || `work-${i + 1}`,
-      title: str(w.title),
-      field: FIELD_IDS.includes(w.field) ? w.field : FIELD_IDS[0],
-      ratio: RATIOS.some((r) => r.id === w.ratio) ? w.ratio : '16:9',
-      cover: str(w.cover),
-      summary: str(w.summary),
-      client: str(w.client),
-      year: str(w.year),
-      role: str(w.role),
-      tools: str(w.tools),
-      video: str(w.video),
-      link: str(w.link),
-      story: arr(w.story).map((s) => ({ heading: str(s.heading), body: str(s.body) })),
-      metrics: arr(w.metrics).map((m) => ({ value: str(m.value), label: str(m.label) })),
-      images: arr(w.images).map((m) => ({
-        src: str(m.src), alt: str(m.alt), w: Number(m.w) || 0, h: Number(m.h) || 0,
-      })),
-      hidden: w.hidden === true,
-    })),
-    jobs: arr(d.jobs).map((j) => ({
-      title: str(j.title),
-      company: str(j.company),
-      start: str(j.start),
-      end: str(j.end),
-      fields: arr(j.fields).filter((f) => FIELD_IDS.includes(f)),
-      body: str(j.body),
-    })),
-    education: arr(d.education).map((e) => ({
-      school: str(e.school), degree: str(e.degree), period: str(e.period),
-    })),
+    jobs: arr(d.jobs).map((j) => ({ title: str(j?.title), company: str(j?.company), start: str(j?.start), end: str(j?.end), body: str(j?.body) })),
+    fields: arr(d.fields).map((f) => ({ name: str(f?.name), skills: str(f?.skills) })),
+    education: arr(d.education).map((e) => ({ school: str(e?.school), degree: str(e?.degree), period: str(e?.period) })),
     contact: {
       heading: str(contact.heading),
       email: str(contact.email),
-      links: arr(contact.links).map((l) => ({ label: str(l.label), url: str(l.url) })),
+      links: arr(contact.links).map((l) => ({ label: str(l?.label), url: str(l?.url) })),
     },
   };
 }
@@ -153,244 +99,135 @@ export function parseVideo(url) {
   return { kind: 'link', src: value, thumb: '' };
 }
 
-/* ---------- 共用片段 ---------- */
+/* ---------- 作品 ---------- */
 
-const mark = (ctx, path) => (ctx.edit ? new Safe(` data-edit="${escape(path)}"`) : '');
-const periodOf = (job) => [job.start, job.end].filter(Boolean).join(' – ');
-const visibleWorks = (data) => data.works.map((work, index) => ({ work, index })).filter((x) => !x.work.hidden);
-
-function header(data, ctx) {
-  const home = ctx.page === 'home' ? '' : ctx.root;
-  return html`
-<a class="skip" href="#main">跳到主要內容</a>
-<header class="top">
-  <a class="top-name" href="${home || '#top'}">${data.profile.name}</a>
-  <nav aria-label="主選單">
-    <a href="${home}#works">作品</a>
-    <a href="${home}#resume">履歷</a>
-    <a href="${home}#contact">聯絡</a>
-  </nav>
-</header>`;
+// r 是版面上的比例，full 是點開後的原始比例
+function collect(data, media) {
+  const url = (path) => (path ? media(path) : '');
+  const clipOf = (kind, r) => (x) => {
+    const found = parseVideo(x.link);
+    const outside = /\/shorts\//.test(x.link) ? 9 / 16 : r;
+    const poster = url(x.cover || x.poster);
+    return {
+      kind, r, full: x.file && x.w && x.h ? x.w / x.h : outside,
+      file: url(x.file) || (found?.kind === 'file' ? found.src : ''),
+      embed: x.file || found?.kind !== 'embed' ? '' : found.src,
+      poster: poster || found?.thumb || '',
+      bars: !poster && Boolean(found?.thumb) && outside > 1, // YouTube 縮圖上下自帶黑邊
+    };
+  };
+  const postOf = (x) => {
+    const [first] = x.images;
+    const r = first?.w && first?.h ? Math.min(1.91, Math.max(9 / 16, first.w / first.h)) : 4 / 5;
+    return { kind: 'post', r, full: r, images: x.images.map((m) => url(m.src)) };
+  };
+  const take = (key, shape) => data[key].map((x, i) => ({ id: x.id, title: x.title, note: x.note, link: safeUrl(x.link), at: `${key}.${i}`, ...shape(x) }));
+  return { reels: take('reels', clipOf('reel', 9 / 16)), videos: take('videos', clipOf('video', 16 / 9)), posts: take('posts', postOf) };
 }
 
-function footer(data, ctx) {
-  const c = data.contact;
-  const target = ctx.page === 'work' ? `#works/${ctx.slug}` : '';
-  return html`
-<footer class="contact" id="contact"${mark(ctx, 'contact.heading')}>
-  <h2>${c.heading || '聯絡'}</h2>
-  ${c.email && html`<a class="mail" href="mailto:${c.email}"${mark(ctx, 'contact.email')}>${c.email}</a>`}
-  ${c.links.some((l) => safeUrl(l.url)) && html`<ul class="links"${mark(ctx, 'contact.links')}>
-    ${c.links.filter((l) => safeUrl(l.url)).map((l) => html`<li><a href="${safeUrl(l.url)}" rel="me noopener">${l.label || l.url}</a></li>`)}
-  </ul>`}
-  <a class="edit-entry" href="${ctx.root}edit/${target}" rel="nofollow">編輯網站</a>
-</footer>`;
+const svg = (d, cls = '') => html`<svg${cls && html` class="${cls}"`} viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PLAY = svg('M7 4.5v15l12.5-7.5z', 'mark');
+const PILE = svg('M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z', 'mark');
+const LEFT = svg('M15 5l-7 7 7 7');
+const RIGHT = svg('M9 5l7 7-7 7');
+const CROSS = svg('M6 6l12 12M18 6L6 18');
+const PAUSE = svg('M6 4h4v16H6zM14 4h4v16h-4z');
+
+function thumb(x) {
+  if (x.images) return html`${x.images[0] && html`<img src="${x.images[0]}" alt="" loading="lazy">`}${x.images.length > 1 && PILE}`;
+  if (!x.file) return html`${x.poster && html`<img src="${x.poster}" alt="" loading="lazy">`}${PLAY}`;
+  const [w, h] = x.kind === 'reel' ? [480, 854] : [1280, 720];
+  return html`<video class="clip" src="${x.file}"${x.poster && html` poster="${x.poster}"`} width="${w}" height="${h}" muted loop playsinline preload="none" loading="lazy" aria-hidden="true"></video>${PLAY}`;
 }
 
-// 沒有封面時，用標題前兩個字當海報字，版面不會出現破圖。
-function cover(work, ctx, { eager = false } = {}) {
-  const video = parseVideo(work.video);
-  const src = work.cover ? ctx.media(work.cover) : video && video.thumb;
-  if (src) {
-    return html`<img src="${src}" alt="" ${eager ? new Safe('fetchpriority="high"') : new Safe('loading="lazy"')} decoding="async">`;
-  }
-  const glyphs = [...work.title.replace(/[\s「」『』（）()]/g, '')].slice(0, 2).join('') || '作品';
-  return html`<span class="glyph" aria-hidden="true">${glyphs}</span>`;
+/* ---------- 頁面 ---------- */
+
+const SECTIONS = [['reels', 'Reels'], ['videos', '影片'], ['posts', '貼文'], ['threads', 'Threads'], ['cv', '履歷'], ['mail', '聯絡']];
+
+// 開場每句字幕配一支作品，照清單順序，優先用有影片檔的
+function film(side, count, pool) {
+  const usable = pool.filter((x) => x.file || x.poster);
+  const moving = usable.filter((x) => x.file);
+  const from = moving.length ? moving : usable;
+  return from.length > 0 && html`<div class="reel ${side}">${Array.from({ length: count }, (_, i) => {
+    const x = from[i % from.length];
+    const cls = [i === 0 && 'on', !x.file && x.bars && 'bars'].filter(Boolean).join(' ');
+    const on = cls && html` class="${cls}"`;
+    return x.file
+      ? html`<video src="${x.file}"${x.poster && html` poster="${x.poster}"`} preload="none" muted loop playsinline aria-hidden="true"${on}></video>`
+      : html`<img src="${x.poster}" alt=""${on}>`;
+  })}</div>`;
 }
 
-const boardStyle = (work) =>
-  new Safe(`style="--r:${ratioValue(work.ratio).toFixed(4)};view-transition-name:w-${escape(work.slug)}"`);
-
-/* ---------- 首頁 ---------- */
-
-function hero(data, ctx) {
-  const p = data.profile;
-  const reel = parseVideo(p.reel);
-  const works = visibleWorks(data);
-  const sizes = data.fields.map((f) => [...f.name].length);
-  const total = sizes.reduce((a, b) => a + b, 0) + 0.5 * (sizes.length - 1);
-  return html`
-<section class="hero" id="top">
-  <div class="stage">
-    <div class="board" data-board>
-      ${p.heroImage && html`<img class="board-image" src="${ctx.media(p.heroImage)}" alt="" fetchpriority="high"${mark(ctx, 'profile.heroImage')}>`}
-      <h1 class="word" data-word${mark(ctx, 'profile.name')}><span>${p.name}</span></h1>
-      <ul class="lanes" style="--rows:${sizes.length};--row-chars:${total};--max-chars:${Math.max(...sizes)}"${mark(ctx, 'fields.0.name')}>
-        ${data.fields.map((f) => html`<li>${works.some((x) => x.work.field === f.id)
-          ? html`<a href="#works" data-filter-link="${f.id}">${f.name}</a>` : f.name}</li>`)}
-      </ul>
-      <span class="handle" data-handle aria-hidden="true"></span>
-    </div>
-  </div>
-  <fieldset class="ratios" data-ratios>
-    <legend class="vh">切換主視覺比例</legend>
-    ${RATIOS.map((r) => html`<label title="${r.name}">
-      <input class="vh" type="radio" name="ratio" value="${r.id}"${r.id === '16:9' && new Safe(' checked')}>
-      <span class="ratio-shape" style="--r:${ratioValue(r.id).toFixed(4)}"></span>
-      <span>${r.id}</span>
-    </label>`)}
-  </fieldset>
-  <div class="hero-text">
-    <div class="intro"${mark(ctx, 'profile.intro')}>${paragraphs(p.intro)}</div>
-    <div class="actions">
-      ${reel && reel.kind !== 'link'
-        ? html`<button class="button" type="button" data-play="${reel.src}" data-kind="${reel.kind}" data-into="hero">播放作品精華</button>`
-        : html`<a class="button" href="#works">看作品</a>`}
-      <a class="button plain" href="#resume">看履歷</a>
-    </div>
-  </div>
-</section>`;
-}
-
-function worksSection(data, ctx) {
-  const works = visibleWorks(data);
-  const used = data.fields.filter((f) => works.some((x) => x.work.field === f.id));
-  const nameOf = (id) => data.fields.find((f) => f.id === id).name;
-  return html`
-<section class="works" id="works">
-  <div class="works-head">
-    <h2>作品</h2>
-    ${used.length > 1 && html`<div class="filters" role="group" aria-label="依類型篩選作品">
-      <button type="button" data-filter="all" aria-pressed="true">全部</button>
-      ${used.map((f) => html`<button type="button" data-filter="${f.id}" data-field="${f.id}" aria-pressed="false">${f.name}</button>`)}
-    </div>`}
-  </div>
-  ${works.length ? html`<ul class="wall" data-wall>
-    ${works.map(({ work, index }) => html`<li class="work" data-field="${work.field}" style="--r:${ratioValue(work.ratio).toFixed(4)}"${mark(ctx, `works.${index}`)}>
-      <a href="${ctx.root}works/${work.slug}/">
-        <span class="frame" ${boardStyle(work)}>${cover(work, ctx)}</span>
-        <span class="work-title">${work.title}</span>
-        <span class="work-field">${nameOf(work.field)}</span>
-      </a>
-    </li>`)}
-  </ul>` : html`<p class="empty">作品整理中。</p>`}
-  <p class="vh" role="status" data-filter-status></p>
-</section>`;
-}
-
-function resumeSection(data, ctx) {
-  const nameOf = (id) => data.fields.find((f) => f.id === id).name;
-  const p = data.profile;
-  const c = data.contact;
-  return html`
-<section class="resume" id="resume">
-  <div class="sheet">
-    <div class="sheet-head">
-      <h2 class="screen-only">履歷</h2>
-      <button class="button plain screen-only" type="button" data-print>列印或存成 PDF</button>
-      <div class="print-only print-head">
-        <p class="print-name">${p.name}</p>
-        <p>${[p.role, p.location, c.email].filter(Boolean).join('　')}</p>
-        <p>${c.links.map((l) => safeUrl(l.url)).filter(Boolean).join('　')}</p>
-      </div>
-    </div>
-    <div class="sheet-main">
-      ${data.jobs.length > 0 && html`<h3 class="vh">工作經歷</h3>`}
-      ${data.jobs.map((job, i) => html`<article class="job"${mark(ctx, `jobs.${i}`)}>
-        <p class="job-time">${periodOf(job)}</p>
-        <div class="job-fields">${job.fields.map((f) => html`<span data-field="${f}">${nameOf(f)}</span>`)}</div>
-        <div class="job-text">
-          <h4>${job.title}</h4>
-          <p class="job-company">${job.company}</p>
-          ${lines(job.body).length > 0 && html`<ul>${lines(job.body).map((l) => html`<li>${l}</li>`)}</ul>`}
-        </div>
-      </article>`)}
-    </div>
-    <div class="sheet-side">
-      ${data.fields.map((f, i) => lines(f.skills).length > 0 && html`<section class="skill" data-field="${f.id}"${mark(ctx, `fields.${i}.skills`)}>
-        <h3>${f.name}</h3>
-        <ul>${lines(f.skills).map((s) => html`<li>${s}</li>`)}</ul>
-      </section>`)}
-      ${data.education.length > 0 && html`<section class="skill">
-        <h3>學歷</h3>
-        ${data.education.map((e, i) => html`<div class="school"${mark(ctx, `education.${i}`)}>
-          <p>${e.school}</p><p>${e.degree}</p><p>${e.period}</p>
-        </div>`)}
-      </section>`}
-    </div>
-  </div>
-</section>`;
-}
-
-/* ---------- 作品頁 ---------- */
-
-function workMain(data, ctx, index) {
-  const work = data.works[index];
-  const r = ratioValue(work.ratio);
-  const video = parseVideo(work.video);
-  const playable = video && video.kind !== 'link';
-  const at = (key) => mark(ctx, `works.${index}.${key}`);
-  const facts = [['客戶', work.client, 'client'], ['年份', work.year, 'year'], ['負責', work.role, 'role'], ['工具', work.tools, 'tools']]
-    .filter((f) => f[1]);
-  const outside = safeUrl(work.link) || (video && video.kind === 'link' ? video.src : '');
-  const images = work.images.filter((m) => m.src);
-  const metrics = work.metrics.filter((m) => m.value);
-  const story = work.story.filter((s) => s.heading || s.body);
-  const others = visibleWorks(data);
-  const here = others.findIndex((x) => x.index === index);
-  const next = others.length > 1 ? others[(here + 1) % others.length].work : null;
-  return html`
-<main id="main" class="project ${r < 1 ? 'is-tall' : 'is-wide'}" data-field="${work.field}">
-  <div class="project-media">
-    <div class="frame" data-player ${boardStyle(work)}${at('cover')}>
-      ${cover(work, ctx, { eager: true })}
-      ${playable && html`<button class="play" type="button" data-play="${video.src}" data-kind="${video.kind}" aria-label="播放「${work.title}」"><span></span></button>`}
-    </div>
-  </div>
-  <div class="project-text">
-    <h1${at('title')}>${work.title}</h1>
-    ${work.summary && html`<div class="summary"${at('summary')}>${paragraphs(work.summary)}</div>`}
-    ${facts.length > 0 && html`<dl class="facts">${facts.map(([k, v, key]) => html`<div${at(key)}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`}
-    ${outside && html`<a class="button" href="${outside}" target="_blank" rel="noopener"${at('link')}>看線上版本</a>`}
-  </div>
-  ${metrics.length > 0 && html`<dl class="metrics"${at('metrics')}>${metrics.map((m) => html`<div><dt>${m.label}</dt><dd>${m.value}</dd></div>`)}</dl>`}
-  ${story.length > 0 && html`<div class="story"${at('story')}>${story.map((s) => html`<section>${s.heading && html`<h2>${s.heading}</h2>`}<div>${paragraphs(s.body)}</div></section>`)}</div>`}
-  ${images.length > 0 && html`<ul class="wall gallery"${at('images')}>${images.map((m) => html`<li class="work" style="--r:${(m.w && m.h ? m.w / m.h : 1).toFixed(4)}">
-    <span class="frame"><img src="${ctx.media(m.src)}" alt="${m.alt}" loading="lazy" decoding="async"></span></li>`)}</ul>`}
-  ${next && html`<a class="next" href="${ctx.root}works/${next.slug}/" data-field="${next.field}">
-    <span>下一件作品</span><strong>${next.title}</strong></a>`}
-</main>`;
-}
-
-/* ---------- 對外介面 ---------- */
-
-// ctx: { page: 'home' | 'work', slug, root, media(path), edit }
+// ctx: { root, media(path), edit }
 export function renderBody(rawData, ctx) {
   const data = normalize(rawData);
-  if (ctx.page === 'work') {
-    const index = data.works.findIndex((w) => w.slug === ctx.slug);
-    if (index >= 0) return html`${header(data, ctx)}${workMain(data, ctx, index)}${footer(data, ctx)}`.toString();
-  }
-  const home = { ...ctx, page: 'home' };
-  return html`${header(data, home)}<main id="main">${hero(data, home)}${worksSection(data, home)}${resumeSection(data, home)}</main>${footer(data, home)}`.toString();
+  const { profile, contact } = data;
+  const items = collect(data, ctx.media);
+  const at = (path) => (ctx.edit ? html` data-edit="${path}"` : '');
+  const links = contact.links.map((l, i) => ({ ...l, url: safeUrl(l.url), at: `contact.links.${i}` })).filter((l) => l.url);
+
+  // 沒有內容的分區連同目錄一起收起來
+  const has = {
+    reels: data.reels.length, videos: data.videos.length, posts: data.posts.length, threads: data.threads.length,
+    cv: data.jobs.length + data.fields.length + data.education.length, mail: 1,
+  };
+  const subs = [{ text: `嗨，我是 ${profile.name}。`, at: 'profile.name' }, ...lines(profile.intro).map((text) => ({ text, at: 'profile.intro' }))];
+
+  const works = (list) => list.map((x) => html`<li><a href="${x.link || `#${x.id}`}" data-id="${x.id}"${at(x.at)}><span class="frame" style="--r:${x.r}">${thumb(x)}</span><span class="t">${x.title}</span></a></li>`);
+  const head = (title, arrows) => html`<div class="head"><h2>${title}</h2>${arrows && html`<div class="arrows"><button type="button" aria-label="往前">${LEFT}</button><button type="button" aria-label="往後">${RIGHT}</button></div>`}</div>`;
+  const part = (id, body) => has[id] > 0 && html`<section id="${id}">${body}</section>`;
+
+  return html`<a class="skip" href="#main">跳到主要內容</a>
+<header class="film" id="top">${film('wide', subs.length, [...items.videos, ...items.reels])}${film('tall', subs.length, [...items.reels, ...items.videos])}
+<div class="top"><h1${at('profile.name')}>${profile.name}</h1><nav aria-label="分區"><ul>${SECTIONS.filter(([id]) => has[id]).map(([id, name]) => html`<li><a href="#${id}">${name}</a></li>`)}</ul></nav></div>
+${subs.map((s, i) => html`<p class="sub"${at(s.at)}${i > 0 && html` hidden`}>${phrase(s.text)}</p>`)}
+<div class="scrub"><button class="pp" type="button" aria-label="暫停">${PAUSE}</button>${subs.map((_, i) => html`<button class="seg" type="button" aria-label="第 ${i + 1} 段"><i></i></button>`)}</div></header>
+<main id="main">
+${part('reels', html`${head('Reels', true)}<ul class="rail" data-rail tabindex="0" aria-label="Reels，可左右捲動">${works(items.reels)}</ul>`)}
+${part('videos', html`${head('剪輯影片')}<ul class="videos">${works(items.videos)}</ul>`)}
+${part('posts', html`${head('IG 貼文', true)}<ul class="rail" data-rail tabindex="0" aria-label="IG 貼文，可左右捲動">${works(items.posts)}</ul>`)}
+${part('threads', html`${head('Threads', true)}<ul class="cards" data-rail="one" tabindex="0" aria-label="Threads，可左右捲動">${data.threads.map((t, i) => html`<li>${safeUrl(t.link)
+    ? html`<a class="say" href="${safeUrl(t.link)}" target="_blank" rel="noopener"${at(`threads.${i}`)}>${t.text}</a>`
+    : html`<p class="say"${at(`threads.${i}`)}>${t.text}</p>`}</li>`)}</ul>`)}
+${has.cv > 0 && html`<section class="cv" id="cv"><h2>履歷</h2>
+<div class="paper"><p>${profile.name}</p><p>${[profile.role, profile.location, contact.email].filter(Boolean).join('　')}</p><p>${links.map((l) => l.url).join('　')}</p></div>
+<div class="jobs">${data.jobs.map((x, i) => html`<article class="job"${at(`jobs.${i}`)}><p class="y">${[x.start, x.end].filter(Boolean).join(' – ')}</p><h3>${x.title}</h3><p>${x.company}</p><ul>${lines(x.body).map((l) => html`<li>${l}</li>`)}</ul></article>`)}</div>
+<div class="sk">${data.fields.map((f, i) => html`<div${at(`fields.${i}`)}><h3>${f.name}</h3><ul>${lines(f.skills).map((l) => html`<li>${l}</li>`)}</ul></div>`)}
+${data.education.length > 0 && html`<div><h3>學歷</h3>${data.education.map((x, i) => html`<div class="school"${at(`education.${i}`)}><p>${x.school}</p><p>${x.degree}</p><p>${x.period}</p></div>`)}</div>`}</div></section>`}
+</main>
+<footer class="end" id="mail"><h2${at('contact.heading')}>${phrase(contact.heading || '聯絡')}</h2>
+${contact.email && html`<a class="mail" href="mailto:${contact.email}"${at('contact.email')}>${contact.email}</a>`}
+<ul>${links.map((l) => html`<li><a href="${l.url}" rel="me noopener"${at(l.at)}>${l.label || l.url}</a></li>`)}</ul>
+<a class="edit-entry" href="${ctx.root}edit/" rel="nofollow">編輯網站</a></footer>
+<dialog class="viewer" aria-labelledby="vt"><div class="stage"></div><div class="info"><h2 id="vt"></h2><p class="note"></p><a class="go" target="_blank" rel="noopener"></a></div>
+<div class="ctl"><button class="prev" type="button" aria-label="上一件">${LEFT}</button><button class="next" type="button" aria-label="下一件">${RIGHT}</button><button class="shut" type="button" aria-label="關閉" autofocus>${CROSS}</button></div></dialog>
+<script type="application/json" id="items">${new Safe(JSON.stringify(Object.values(items).flat()).replace(/</g, '\\u003c'))}</script>`.toString();
 }
 
-export const FONT_URL = 'https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Noto+Sans+TC:wght@400;700&family=WDXL+Lubrifont+TC&display=swap';
+export const FONT_URL = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap';
 
+// ctx 另外需要 siteUrl
 export function renderDocument(rawData, ctx) {
   const data = normalize(rawData);
-  const work = ctx.page === 'work' ? data.works.find((w) => w.slug === ctx.slug) : null;
-  const siteTitle = data.settings.title || data.profile.name;
-  const title = work ? `${work.title}｜${data.profile.name}` : siteTitle;
-  const description = (work ? lines(work.summary)[0] : data.settings.description) || data.settings.description;
-  const image = (work && work.cover) || data.settings.shareImage || data.profile.heroImage;
-  const pageUrl = ctx.siteUrl + (work ? `works/${work.slug}/` : '');
+  const { settings } = data;
+  const title = settings.title || data.profile.name;
   return html`<!doctype html>
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${description}">
-${!data.settings.searchable && html`<meta name="robots" content="noindex">`}
-<meta name="theme-color" content="#dfe3f4">
-<link rel="canonical" href="${pageUrl}">
+<meta name="description" content="${settings.description}">
+${!settings.searchable && html`<meta name="robots" content="noindex">`}
+<meta name="theme-color" content="#142022">
+<link rel="canonical" href="${ctx.siteUrl}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${title}">
-<meta property="og:description" content="${description}">
-<meta property="og:url" content="${pageUrl}">
-${image && html`<meta property="og:image" content="${ctx.siteUrl + image}"><meta name="twitter:card" content="summary_large_image">`}
-<link rel="icon" href="${ctx.root}assets/favicon.svg" type="image/svg+xml">
+<meta property="og:description" content="${settings.description}">
+<meta property="og:url" content="${ctx.siteUrl}">
+${settings.shareImage && html`<meta property="og:image" content="${ctx.siteUrl + settings.shareImage}"><meta name="twitter:card" content="summary_large_image">`}
+<link rel="icon" href="${ctx.root}assets/icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONT_URL}">

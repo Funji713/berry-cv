@@ -2,7 +2,6 @@
 
 - 網站：https://funji713.github.io/berry-cv/
 - 編輯：https://funji713.github.io/berry-cv/edit/ （網站最下方也有「編輯網站」）
-- 三款候選風格：[A 留白](https://funji713.github.io/berry-cv/a/)、[B 放映](https://funji713.github.io/berry-cv/b/)、[D 聊天](https://funji713.github.io/berry-cv/d/)，[切換比較](https://funji713.github.io/berry-cv/styles/)。三款共用同一份內容，發布後一起更新
 
 ## 更新內容
 
@@ -24,11 +23,15 @@
 - 封面會自動從影片擷取，也可以換成自己的圖片。
 - 檔案裡的拍攝地點、手機型號等資訊會在上傳前清掉。
 
+開場背景依序用「影片」最前面幾支，手機上用「Reels」最前面幾支，調整順序就能更換。
+
+在首頁按列印（Ctrl+P），會只印出履歷，可以直接存成 PDF。
+
 > 這個 repository 是公開的。「先不顯示在網站上」只會從網站隱藏，內容仍然看得到，也會留在修改紀錄裡。保密中的案子請不要放進來。
 
 ## 上線前
 
-- 換掉所有標示「範例」的文字、`00%` 之類的數字，以及 `hello@example.com`。
+- 換掉所有範例作品、標示「範例」的文字，以及 `hello@example.com`。
 - 到編輯頁的「設定」打開「讓 Google 等搜尋引擎找得到」。預設關閉，避免範例內容被收錄。
 
 ## 檔案
@@ -38,10 +41,9 @@
 | `content/site.json` | 所有文字內容，由編輯頁寫入 |
 | `content/media/` | 圖片與影片 |
 | `src/render.js` | 版面，網站與編輯預覽共用 |
+| `src/site.js` | 開場輪播、點開觀看與播放控制 |
 | `src/site.css` | 樣式，顏色集中在最上面 |
 | `src/edit/` | 編輯頁 |
-| `src/styles.js` | 三款候選風格的版面與樣式 |
-| `src/viewer.js` | 三款共用的作品觀看器與播放控制 |
 | `build.mjs` | 產生靜態網頁，沒有任何套件相依 |
 
 在自己的電腦預覽（需要 Node.js 20.19 以上）：

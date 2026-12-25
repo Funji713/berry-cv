@@ -1,190 +1,244 @@
-import { RATIOS, ratioValue } from './render.js';
+// 開場輪播、滑過播放、點開觀看、左右切換
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const play = (v) => { if (!calm.matches) v.play?.().catch(() => {}); };
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/* ---------- 點開觀看 ---------- */
 
-/* ---------- 主視覺畫板：名字隨畫板比例重新排版 ---------- */
+const SITES = [[/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)vimeo\.com$/, 'Vimeo'], [/(^|\.)tiktok\.com$/, 'TikTok'], [/(^|\.)threads\.(net|com)$/, 'Threads']];
+const siteName = (url) => SITES.find(([test]) => test.test(new URL(url).hostname))?.[1];
 
-// 量出名字在字寬 50、100、150 時的寬度（以 em 計）與字高，之後只做內插，不必每一格重新量測。
-function measure(word) {
-  const span = word.querySelector('span');
-  const probe = span.cloneNode(true);
-  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:100px;display:inline-block';
-  word.append(probe);
-  const widths = [50, 100, 150].map((s) => {
-    probe.style.fontVariationSettings = `"wdth" ${s}`;
-    return probe.getBoundingClientRect().width / 100;
-  });
-  const pen = document.createElement('canvas').getContext('2d');
-  const style = getComputedStyle(probe);
-  pen.font = `${style.fontWeight} 100px ${style.fontFamily}`;
-  const box = pen.measureText(span.textContent.toUpperCase());
-  probe.remove();
-  return {
-    widths,
-    ascent: box.actualBoundingBoxAscent / 100 || 0.72,
-    descent: Math.max(0, box.actualBoundingBoxDescent / 100 || 0),
-  };
+function show(it) {
+  if (it.kind === 'post') {
+    return it.images.map((src, i) => Object.assign(new Image(), { src, alt: it.images.length > 1 ? `${it.title}，第 ${i + 1} 張` : it.title }));
+  }
+  if (it.file) {
+    const v = document.createElement('video');
+    Object.assign(v, { src: it.file, poster: it.poster, controls: true, loop: true, playsInline: true, autoplay: !calm.matches });
+    v.setAttribute('aria-label', it.title);
+    return [v];
+  }
+  if (it.embed) {
+    return [Object.assign(document.createElement('iframe'), {
+      src: it.embed, title: it.title, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',
+      referrerPolicy: 'strict-origin-when-cross-origin', allowFullscreen: true,
+    })];
+  }
+  return it.poster ? [Object.assign(new Image(), { src: it.poster, alt: it.title })] : [];
 }
 
-function fitWord(word, m) {
-  const span = word.querySelector('span');
-  word.parentElement.style.setProperty('--wr', ((m.ascent + m.descent) / m.widths[0]).toFixed(4));
-  const W = word.clientWidth;
-  const H = word.clientHeight;
-  if (!W || !H || !m.widths[0]) return;
-  const glyph = m.ascent + m.descent;
-  let size = H / glyph;
-  const need = W / size;
-  const [a, b, c] = m.widths;
-  let stretch;
-  if (need <= a) { stretch = 50; size = W / a; }
-  else if (need <= b) stretch = 50 + (50 * (need - a)) / (b - a || 1);
-  else if (need <= c) stretch = 100 + (50 * (need - b)) / (c - b || 1);
-  else stretch = 150;
-  span.style.fontSize = `${size}px`;
-  span.style.fontVariationSettings = `"wdth" ${stretch.toFixed(1)}`;
-  span.style.height = `${size * glyph}px`;
-  span.style.lineHeight = `${size * glyph}px`;
-}
+function initViewer(on, clips) {
+  const items = JSON.parse($('#items').textContent);
+  const box = $('dialog.viewer');
+  const stage = $('.stage', box);
+  let now = null;
 
-function initHero(root, signal) {
-  const board = root.querySelector('[data-board]');
-  if (!board) return;
-  const stage = board.parentElement;
-  const word = board.querySelector('[data-word]');
-  const handle = board.querySelector('[data-handle]');
-  const radios = [...root.querySelectorAll('[data-ratios] input')];
-  let metrics = measure(word);
-
-  const show = (id) => {
-    for (const radio of radios) radio.checked = radio.value === id;
-    board.style.width = '';
-    board.style.height = '';
-    board.style.setProperty('--r', ratioValue(id));
+  const fill = (it) => {
+    now = it;
+    box.dataset.kind = it.kind;
+    $('h2', box).textContent = it.title;
+    $('.note', box).textContent = it.note;
+    const link = $('.go', box);
+    link.hidden = !it.link;
+    if (it.link) {
+      const site = siteName(it.link);
+      link.href = it.link;
+      link.textContent = site ? `在 ${site} 上看` : '看原始連結';
+    }
+    const count = it.images?.length || 1;
+    const cols = Math.ceil(Math.sqrt(count));
+    stage.style.setProperty('--fit', (it.full * cols) / Math.ceil(count / cols));
+    stage.style.setProperty('--r', it.full);
+    stage.style.setProperty('--cols', cols);
+    stage.replaceChildren(...show(it));
+    box.scrollTop = 0;
   };
 
-  const observer = new ResizeObserver(() => fitWord(word, metrics));
-  observer.observe(word);
-  signal.addEventListener('abort', () => observer.disconnect());
-  document.fonts.ready.then(() => { metrics = measure(word); fitWord(word, metrics); });
-  document.fonts.addEventListener?.('loadingdone', () => { metrics = measure(word); fitWord(word, metrics); }, { signal });
-
-  // 進場只演一次：從短影音比例展開到預設比例。
-  const rest = matchMedia('(max-width: 719px)').matches ? '4:5' : '16:9';
-  let intro = 0;
-  if (calm.matches || root.dataset?.preview === 'again') show(rest);
-  else {
-    board.classList.add('is-held');
-    show('9:16');
-    document.fonts.ready.then(() => {
-      intro = setTimeout(() => { board.classList.remove('is-held'); show(rest); }, 450);
+  // 從縮圖展開、關閉時收回
+  const thumb = (id) => $(`[data-id="${id}"] .frame`);
+  const seen = (e) => {
+    if (!e) return false;
+    const r = e.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
+  const morph = (from, act, to) => {
+    if (!document.startViewTransition || calm.matches) { act(); return; }
+    if (seen(from)) from.style.viewTransitionName = 'shot';
+    const t = document.startViewTransition(() => {
+      if (from) from.style.viewTransitionName = '';
+      act();
+      const e = to();
+      if (seen(e)) e.style.viewTransitionName = 'shot';
     });
-  }
-  const stopIntro = () => { clearTimeout(intro); board.classList.remove('is-held'); };
-
-  for (const radio of radios) {
-    radio.addEventListener('change', () => { stopIntro(); show(radio.value); }, { signal });
-  }
-
-  const nearest = (r) => RATIOS.reduce((best, x) =>
-    Math.abs(Math.log(ratioValue(x.id) / r)) < Math.abs(Math.log(ratioValue(best.id) / r)) ? x : best).id;
-
-  handle.addEventListener('pointerdown', (down) => {
-    if (down.button !== 0) return;
-    down.preventDefault();
-    stopIntro();
-    handle.setPointerCapture(down.pointerId);
-    board.classList.add('is-dragging');
-    const box = board.getBoundingClientRect();
-    const scale = box.width / board.offsetWidth || 1;
-    const dx = box.right - down.clientX;
-    const dy = box.bottom - down.clientY;
-    let id = nearest(box.width / box.height);
-    const move = (e) => {
-      const w = Math.min(stage.clientWidth, Math.max(130, (e.clientX + dx - box.left) / scale));
-      const h = Math.min(stage.clientHeight, Math.max(110, (e.clientY + dy - box.top) / scale));
-      board.style.width = `${w}px`;
-      board.style.height = `${h}px`;
-      id = nearest(w / h);
-      for (const radio of radios) radio.checked = radio.value === id;
-    };
-    const up = () => {
-      handle.removeEventListener('pointermove', move);
-      board.classList.remove('is-dragging');
-      board.getBoundingClientRect();
-      show(id);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('lostpointercapture', up, { once: true });
-  }, { signal });
-}
-
-/* ---------- 作品篩選 ---------- */
-
-function initFilters(root, signal) {
-  const wall = root.querySelector('[data-wall]');
-  const buttons = [...root.querySelectorAll('[data-filter]')];
-  if (!wall || !buttons.length) return;
-  const status = root.querySelector('[data-filter-status]');
-  const items = [...wall.children];
-  const apply = (id) => {
-    const update = () => {
-      for (const item of items) item.hidden = id !== 'all' && item.dataset.field !== id;
-      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.filter === id));
-      const button = buttons.find((b) => b.dataset.filter === id);
-      status.textContent = `${button.textContent}：${items.filter((i) => !i.hidden).length} 件作品`;
-    };
-    if (document.startViewTransition && !calm.matches) document.startViewTransition(update);
-    else update();
+    t.finished.finally(() => { for (const e of [from, to()]) if (e) e.style.viewTransitionName = ''; });
   };
-  for (const b of buttons) b.addEventListener('click', () => apply(b.dataset.filter), { signal });
-  for (const link of root.querySelectorAll('[data-filter-link]')) {
-    link.addEventListener('click', () => {
-      if (buttons.some((b) => b.dataset.filter === link.dataset.filterLink)) apply(link.dataset.filterLink);
-    }, { signal });
+  const mark = (id) => history.replaceState(null, '', id ? `#${id}` : location.pathname);
+  const open = (id) => {
+    const it = items.find((x) => x.id === id);
+    if (!it) return;
+    clips.forEach((v) => v.pause());
+    morph(thumb(id), () => { fill(it); box.showModal(); }, () => stage.firstElementChild);
+    mark(id);
+  };
+  const shut = () => {
+    if (!box.open) return;
+    const { id } = now;
+    morph(stage.firstElementChild, () => box.close(), () => thumb(id));
+  };
+  const step = (d) => {
+    const set = items.filter((x) => x.kind === now.kind);
+    fill(set[(set.indexOf(now) + d + set.length) % set.length]);
+    mark(now.id);
+  };
+
+  on(document, 'click', (e) => {
+    const a = e.target.closest('[data-id]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    open(a.dataset.id);
+  });
+  on($('.prev', box), 'click', () => step(-1));
+  on($('.next', box), 'click', () => step(1));
+  on($('.shut', box), 'click', shut);
+  on(box, 'cancel', (e) => { e.preventDefault(); shut(); });
+  on(box, 'click', (e) => { if (e.target === box) shut(); });
+  on(box, 'close', () => { stage.replaceChildren(); mark(''); });
+  on(box, 'keydown', (e) => {
+    if (e.target.closest('video')) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+  if (items.some((x) => `#${x.id}` === location.hash)) open(location.hash.slice(1));
+  return box;
+}
+
+/* ---------- 縮圖播放 ---------- */
+
+function initClips(on, clips, box) {
+  // 滑鼠與鍵盤：停在作品上就播放
+  for (const v of clips) {
+    const a = v.closest('a');
+    on(a, 'mouseenter', () => play(v));
+    on(a, 'mouseleave', () => v.pause());
+    on(a, 'focus', () => { if (a.matches(':focus-visible')) play(v); });
+    on(a, 'blur', () => v.pause());
+  }
+  if (!matchMedia('(hover:none)').matches) return;
+  // 觸控：只播最靠近畫面中央的一支，4.5 秒後停下
+  let current = null;
+  let timer;
+  let wait;
+  const pick = () => {
+    if (box.open) return;
+    let best = null;
+    let near = Infinity;
+    for (const v of clips) {
+      const r = v.getBoundingClientRect();
+      const y = Math.abs((r.top + r.bottom - innerHeight) / 2);
+      const x = Math.abs((r.left + r.right - innerWidth) / 2);
+      if (y < innerHeight * 0.3 && x < innerWidth * 0.5 && x + y < near) { near = x + y; best = v; }
+    }
+    if (best === current) return;
+    current?.pause();
+    clearTimeout(timer);
+    current = best;
+    if (!best) return;
+    play(best);
+    timer = setTimeout(() => best.pause(), 4500);
+  };
+  on(window, 'scroll', () => { clearTimeout(wait); wait = setTimeout(pick, 160); }, { passive: true, capture: true });
+  setTimeout(pick, 600);
+}
+
+/* ---------- 橫向作品列的左右鍵 ---------- */
+
+function initRails(on) {
+  for (const rail of $$('[data-rail]')) {
+    const arrows = $('.arrows', rail.closest('section'));
+    const [back, next] = $$('button', arrows);
+    const sync = () => {
+      const room = rail.scrollWidth - rail.clientWidth;
+      arrows.style.visibility = room > 8 ? '' : 'hidden';
+      back.disabled = rail.scrollLeft < 8;
+      next.disabled = rail.scrollLeft > room - 8;
+    };
+    const go = (d) => rail.scrollBy({
+      left: d * (rail.dataset.rail === 'one' ? rail.firstElementChild.offsetWidth : rail.clientWidth * 0.75),
+      behavior: calm.matches ? 'auto' : 'smooth',
+    });
+    on(back, 'click', () => go(-1));
+    on(next, 'click', () => go(1));
+    on(rail, 'scroll', sync, { passive: true });
+    on(window, 'resize', sync);
+    sync();
   }
 }
 
-/* ---------- 影片：點了才載入播放器 ---------- */
+/* ---------- 開場輪播 ---------- */
 
-function initPlayers(root, signal) {
-  for (const button of root.querySelectorAll('[data-play]')) {
-    button.addEventListener('click', () => {
-      const inHero = button.dataset.into === 'hero';
-      const host = inHero ? root.querySelector('[data-board]') : button.closest('[data-player]');
-      let player;
-      if (button.dataset.kind === 'file') {
-        player = document.createElement('video');
-        player.controls = true;
-        player.autoplay = true;
-        player.playsInline = true;
-      } else {
-        player = document.createElement('iframe');
-        player.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-        player.referrerPolicy = 'strict-origin-when-cross-origin';
-        player.allowFullscreen = true;
-      }
-      player.src = button.dataset.play;
-      player.title = inHero ? '作品精華影片' : button.getAttribute('aria-label') || '影片';
-      player.className = 'player';
-      host.querySelector('.player')?.remove();
-      host.append(player);
-      if (inHero) {
-        root.querySelector('[data-ratios] input[value="16:9"]')?.click();
-        host.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
-      }
-      player.focus();
-    }, { signal });
-  }
+function initFilm(on, box, signal, slide) {
+  const film = $('.film');
+  if (!film) return;
+  const LENGTH = 4800;
+  const bars = $$('.seg i', film);
+  const lines = $$('.sub', film);
+  const button = $('.pp', film);
+  const tall = matchMedia('(orientation:portrait) and (max-width:799px)');
+  let k = Math.min(slide, lines.length - 1);
+  let t = 0;
+  let last = 0;
+  let run = !calm.matches;
+  let visible = true;
+  const live = () => run && visible && !box.open;
+  const draw = () => {
+    film.dataset.slide = k;
+    lines.forEach((line, i) => { line.hidden = i !== k; });
+    $$(tall.matches ? '.reel.tall > *' : '.reel.wide > *', film).forEach((v, i) => {
+      v.classList.toggle('on', i === k);
+      if (i === k && live()) v.play?.().catch(() => {});
+      else v.pause?.();
+    });
+    bars.forEach((bar, i) => {
+      const now = run ? t / LENGTH : 1;
+      bar.style.setProperty('--p', i < k ? 1 : i > k ? 0 : now);
+    });
+    button.setAttribute('aria-label', run ? '暫停' : '播放');
+    $('path', button).setAttribute('d', run ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+  };
+  on(button, 'click', () => { run = !run; draw(); });
+  $$('.seg', film).forEach((seg, i) => on(seg, 'click', () => { k = i; t = 0; draw(); }));
+  on(tall, 'change', draw);
+  const view = new IntersectionObserver((e) => { visible = e[0].isIntersecting; draw(); });
+  view.observe(film);
+  const dialog = new MutationObserver(draw);
+  dialog.observe(box, { attributes: true, attributeFilter: ['open'] });
+  on(signal, 'abort', () => { view.disconnect(); dialog.disconnect(); });
+  const tick = (n) => {
+    if (signal.aborted) return;
+    const dt = Math.min(100, n - last);
+    last = n;
+    if (live()) {
+      t += dt;
+      if (t >= LENGTH) { t = 0; k = (k + 1) % lines.length; draw(); }
+      else bars[k].style.setProperty('--p', t / LENGTH);
+    }
+    requestAnimationFrame(tick);
+  };
+  draw();
+  requestAnimationFrame(tick);
 }
 
-export function init(root = document.body) {
+// 回傳停止函式，編輯頁的預覽每次重畫前會呼叫。slide 是開場從第幾句開始
+export function init({ slide = 0 } = {}) {
   const controller = new AbortController();
   const { signal } = controller;
-  initHero(root, signal);
-  initFilters(root, signal);
-  initPlayers(root, signal);
-  root.querySelector('[data-print]')?.addEventListener('click', () => window.print(), { signal });
+  const on = (target, type, fn, options) => target.addEventListener(type, fn, target === signal ? options : { ...options, signal });
+  const clips = $$('video.clip');
+  const box = initViewer(on, clips);
+  initClips(on, clips, box);
+  initRails(on);
+  initFilm(on, box, signal, slide);
   return () => controller.abort();
 }
 

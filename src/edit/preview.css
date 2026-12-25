@@ -1,9 +1,7 @@
 html { scroll-behavior: auto; }
-[data-edit] { cursor: pointer; }
-[data-edit]:hover:not(:has([data-edit]:hover)) { outline: 3px dashed var(--ink, currentColor); outline-offset: 4px; }
-.board [data-edit]:hover, .frame[data-edit]:hover, .contact [data-edit]:hover { outline-offset: -3px; }
-.board [data-edit]:hover:not(:has([data-edit]:hover)), .frame[data-edit]:hover { outline-color: #fff; }
 .edit-entry { visibility: hidden; }
-/* 每次輸入都會重畫，進場動畫不重播 */
-body.look * { animation: none !important; }
-.reels [data-edit]:hover, .rail [data-edit]:hover, .fan [data-edit]:hover, .cards [data-edit]:hover { outline-offset: -3px; }
+[data-edit] { cursor: pointer; }
+[data-edit]:hover:not(:has([data-edit]:hover)) { outline: 3px dashed var(--lamp); outline-offset: 4px; }
+.rail [data-edit]:hover, .cards [data-edit]:hover, .videos [data-edit]:hover { outline-offset: -3px; }
+/* 每次輸入都會重畫，換場不重播 */
+.reel > * { transition: none; }

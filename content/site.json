@@ -7,29 +7,10 @@
   },
   "profile": {
     "name": "Berry",
+    "intro": "我剪 Reels 和影片，也設計 IG、Threads 上的貼文。\n從企劃、製作到上架，都可以交給我。",
     "role": "網路媒體設計、影音剪輯、社群行銷",
-    "intro": "同一個想法，從橫幅、長片到短影音，我會替每個版面重新安排一次。\n視覺、剪輯和投放由我一起處理，畫面和數字才對得上。",
-    "location": "台灣",
-    "heroImage": "",
-    "reel": ""
+    "location": "台灣"
   },
-  "fields": [
-    {
-      "id": "design",
-      "name": "設計",
-      "skills": "社群視覺與主視覺延伸\n版型與素材規範\nPhotoshop、Illustrator\nFigma、Canva"
-    },
-    {
-      "id": "edit",
-      "name": "剪輯",
-      "skills": "短影音企劃與剪輯\n字幕、調色、混音\nPremiere Pro、After Effects\nCapCut、DaVinci Resolve"
-    },
-    {
-      "id": "marketing",
-      "name": "行銷",
-      "skills": "社群經營與內容排程\n廣告投放與素材測試\nMeta 廣告、Google Ads\nGA4 成效報告"
-    }
-  ],
   "reels": [
     {
       "id": "r1",
@@ -95,6 +76,41 @@
       "poster": "content/media/sample-r6.webp",
       "cover": "",
       "link": "https://www.instagram.com/",
+      "note": "這裡寫這件作品的目標，以及你負責的部分。"
+    }
+  ],
+  "videos": [
+    {
+      "id": "v1",
+      "title": "開箱影片",
+      "file": "content/media/sample-v1.mp4",
+      "w": 1280,
+      "h": 720,
+      "poster": "content/media/sample-v1.webp",
+      "cover": "",
+      "link": "https://www.youtube.com/",
+      "note": "這裡寫這件作品的目標，以及你負責的部分。"
+    },
+    {
+      "id": "v2",
+      "title": "社群形象短片",
+      "file": "content/media/sample-v2.mp4",
+      "w": 1280,
+      "h": 720,
+      "poster": "content/media/sample-v2.webp",
+      "cover": "",
+      "link": "https://www.youtube.com/",
+      "note": "這裡寫這件作品的目標，以及你負責的部分。"
+    },
+    {
+      "id": "v3",
+      "title": "檔期主視覺動態",
+      "file": "content/media/sample-v3.mp4",
+      "w": 1280,
+      "h": 720,
+      "poster": "content/media/sample-v3.webp",
+      "cover": "",
+      "link": "https://www.youtube.com/",
       "note": "這裡寫這件作品的目標，以及你負責的部分。"
     }
   ],
@@ -215,236 +231,12 @@
       "link": "https://www.threads.net/"
     }
   ],
-  "videos": [
-    {
-      "id": "v1",
-      "title": "開箱影片",
-      "file": "content/media/sample-v1.mp4",
-      "w": 1280,
-      "h": 720,
-      "poster": "content/media/sample-v1.webp",
-      "cover": "",
-      "link": "https://www.youtube.com/",
-      "note": "這裡寫這件作品的目標，以及你負責的部分。"
-    },
-    {
-      "id": "v2",
-      "title": "社群形象短片",
-      "file": "content/media/sample-v2.mp4",
-      "w": 1280,
-      "h": 720,
-      "poster": "content/media/sample-v2.webp",
-      "cover": "",
-      "link": "https://www.youtube.com/",
-      "note": "這裡寫這件作品的目標，以及你負責的部分。"
-    },
-    {
-      "id": "v3",
-      "title": "檔期主視覺動態",
-      "file": "content/media/sample-v3.mp4",
-      "w": 1280,
-      "h": 720,
-      "poster": "content/media/sample-v3.webp",
-      "cover": "",
-      "link": "https://www.youtube.com/",
-      "note": "這裡寫這件作品的目標，以及你負責的部分。"
-    }
-  ],
-  "works": [
-    {
-      "slug": "campaign-visual",
-      "title": "檔期主視覺",
-      "field": "design",
-      "ratio": "16:9",
-      "cover": "",
-      "summary": "範例作品。用一到兩句話說明這件作品替誰做、要解決什麼問題。",
-      "client": "客戶或品牌名稱",
-      "year": "2026",
-      "role": "視覺設計、素材延伸",
-      "tools": "Photoshop、Illustrator",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "要解決的事",
-          "body": "寫下當時的狀況與限制，例如檔期時間、預算、受眾，或品牌原本遇到的困難。"
-        },
-        {
-          "heading": "怎麼做",
-          "body": "說明你做了哪些判斷，為什麼這樣安排畫面。\n附上過程圖會比長篇文字更有說服力。"
-        },
-        {
-          "heading": "結果",
-          "body": "寫下上線後發生的事。有數字就放在上方的成效欄位。"
-        }
-      ],
-      "metrics": [
-        {
-          "value": "00%",
-          "label": "觸及成長"
-        },
-        {
-          "value": "00 款",
-          "label": "延伸素材"
-        }
-      ],
-      "images": [],
-      "hidden": false
-    },
-    {
-      "slug": "brand-shorts",
-      "title": "品牌短影音",
-      "field": "edit",
-      "ratio": "9:16",
-      "cover": "",
-      "summary": "範例作品。貼上 YouTube Shorts 或 Vimeo 網址，訪客就能在這一頁直接播放。",
-      "client": "客戶或品牌名稱",
-      "year": "2026",
-      "role": "腳本、剪輯、字幕",
-      "tools": "Premiere Pro、After Effects",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "前三秒",
-          "body": "說明開場怎麼設計，以及為什麼這樣能留住觀眾。"
-        },
-        {
-          "heading": "節奏",
-          "body": "說明剪輯節奏、字幕與聲音的安排。"
-        }
-      ],
-      "metrics": [
-        {
-          "value": "00 萬",
-          "label": "總觀看數"
-        },
-        {
-          "value": "00 秒",
-          "label": "平均觀看時間"
-        }
-      ],
-      "images": [],
-      "hidden": false
-    },
-    {
-      "slug": "ad-creatives",
-      "title": "廣告素材測試",
-      "field": "marketing",
-      "ratio": "1:1",
-      "cover": "",
-      "summary": "範例作品。說明測試了哪些版本，最後留下哪一版。",
-      "client": "客戶或品牌名稱",
-      "year": "2025",
-      "role": "投放規劃、素材測試、報告",
-      "tools": "Meta 廣告、GA4",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "測試方法",
-          "body": "列出變因，例如主標、畫面、行動呼籲或受眾。"
-        },
-        {
-          "heading": "學到的事",
-          "body": "寫下哪個假設成立、哪個不成立，以及下一輪怎麼調整。"
-        }
-      ],
-      "metrics": [
-        {
-          "value": "0.0",
-          "label": "廣告投資報酬率"
-        }
-      ],
-      "images": [],
-      "hidden": false
-    },
-    {
-      "slug": "post-templates",
-      "title": "貼文版型",
-      "field": "design",
-      "ratio": "4:5",
-      "cover": "",
-      "summary": "範例作品。說明這套版型讓團隊每週省下哪些重複工作。",
-      "client": "客戶或品牌名稱",
-      "year": "2025",
-      "role": "版型設計",
-      "tools": "Figma、Canva",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "版型規則",
-          "body": "說明字級、留白、色彩與圖片的使用規則。"
-        }
-      ],
-      "metrics": [],
-      "images": [],
-      "hidden": false
-    },
-    {
-      "slug": "product-film",
-      "title": "開箱影片",
-      "field": "edit",
-      "ratio": "16:9",
-      "cover": "",
-      "summary": "範例作品。橫式影片會以整個版面的寬度播放。",
-      "client": "客戶或品牌名稱",
-      "year": "2025",
-      "role": "拍攝、剪輯、調色",
-      "tools": "DaVinci Resolve",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "拍攝與剪輯",
-          "body": "說明鏡頭安排、段落結構與調色方向。"
-        }
-      ],
-      "metrics": [],
-      "images": [],
-      "hidden": false
-    },
-    {
-      "slug": "social-plan",
-      "title": "社群經營",
-      "field": "marketing",
-      "ratio": "3:1",
-      "cover": "",
-      "summary": "範例作品。說明負責的平台、內容方向與經營期間。",
-      "client": "客戶或品牌名稱",
-      "year": "2024",
-      "role": "內容企劃、排程、成效追蹤",
-      "tools": "Meta Business Suite、GA4",
-      "video": "",
-      "link": "",
-      "story": [
-        {
-          "heading": "內容方向",
-          "body": "說明內容主題怎麼分配，以及各平台之間的差異。"
-        }
-      ],
-      "metrics": [
-        {
-          "value": "0,000",
-          "label": "新增追蹤"
-        }
-      ],
-      "images": [],
-      "hidden": false
-    }
-  ],
   "jobs": [
     {
       "title": "職稱（範例）",
       "company": "公司名稱",
       "start": "2024",
       "end": "至今",
-      "fields": [
-        "design",
-        "edit",
-        "marketing"
-      ],
       "body": "負責哪些平台與內容，產出頻率如何。\n主導過的專案，以及你在其中做的決定。\n可以量化的成果，例如觸及、轉換或製作時間。"
     },
     {
@@ -452,9 +244,6 @@
       "company": "公司名稱",
       "start": "2022",
       "end": "2024",
-      "fields": [
-        "edit"
-      ],
       "body": "影片類型、每月支數與合作對象。\n改善過的流程，例如素材命名、字幕或審片方式。"
     },
     {
@@ -462,11 +251,21 @@
       "company": "公司名稱",
       "start": "2020",
       "end": "2022",
-      "fields": [
-        "design",
-        "marketing"
-      ],
       "body": "負責的檔期、版型與廣告素材。\n和業務、工程或外部夥伴合作的方式。"
+    }
+  ],
+  "fields": [
+    {
+      "name": "設計",
+      "skills": "社群視覺與主視覺延伸\n版型與素材規範\nPhotoshop、Illustrator\nFigma、Canva"
+    },
+    {
+      "name": "剪輯",
+      "skills": "短影音企劃與剪輯\n字幕、調色、混音\nPremiere Pro、After Effects\nCapCut、DaVinci Resolve"
+    },
+    {
+      "name": "行銷",
+      "skills": "社群經營與內容排程\n廣告投放與素材測試\nMeta 廣告、Google Ads\nGA4 成效報告"
     }
   ],
   "education": [
@@ -483,6 +282,10 @@
       {
         "label": "Instagram",
         "url": "https://www.instagram.com/"
+      },
+      {
+        "label": "Threads",
+        "url": "https://www.threads.net/"
       },
       {
         "label": "YouTube",
