@@ -23,6 +23,7 @@ export function fakeGitHub({ token = 'test-token', files = {}, push = true } = {
       head = addCommit({ tree: addTree(map), parents: [head], message: 'other' });
     },
     requests: [],
+    conclusion: null, // 部署流程的結果
     handle(method, path, body, auth) {
       gh.requests.push(`${method} ${path}`);
       if (auth !== `Bearer ${token}`) return [401, { message: 'Bad credentials' }];
@@ -39,13 +40,14 @@ export function fakeGitHub({ token = 'test-token', files = {}, push = true } = {
         const id = trees.get(commits.get(ref === 'main' ? head : ref).tree).get(at.slice(10));
         return id ? [200, { sha: id, content: blobs.get(id).toString('base64').replace(/.{60}/g, '$&\n') }] : [404, {}];
       }
+      if (method === 'GET' && at === '/actions/runs') return [200, { workflow_runs: [{ conclusion: gh.conclusion }] }];
       if (!push) return [403, { message: 'Resource not accessible by personal access token' }];
       if (method === 'POST' && at === '/git/blobs') return [201, { sha: addBlob(Buffer.from(body.content, body.encoding)) }];
       if (method === 'POST' && at === '/git/trees') {
         const map = new Map(trees.get(body.base_tree));
         for (const e of body.tree) {
           if (e.sha === null) { if (!map.delete(e.path)) return [422, { message: 'tree.sha invalid' }]; }
-          else map.set(e.path, e.sha);
+          else map.set(e.path, e.content === undefined ? e.sha : addBlob(e.content));
         }
         return [201, { sha: addTree(map) }];
       }

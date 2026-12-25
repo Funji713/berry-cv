@@ -199,7 +199,7 @@ ${data.education.length > 0 && html`<div><h3>學歷</h3>${data.education.map((x,
 <footer class="end" id="mail"><h2${at('contact.heading')}>${phrase(contact.heading || '聯絡')}</h2>
 ${contact.email && html`<a class="mail" href="mailto:${contact.email}"${at('contact.email')}>${contact.email}</a>`}
 <ul>${links.map((l) => html`<li><a href="${l.url}" rel="me noopener"${at(l.at)}>${l.label || l.url}</a></li>`)}</ul>
-<a class="edit-entry" href="${ctx.root}edit/" rel="nofollow">編輯網站</a></footer>
+</footer>
 <dialog class="viewer" aria-labelledby="vt"><div class="stage"></div><div class="info"><h2 id="vt"></h2><p class="note"></p><a class="go" target="_blank" rel="noopener"></a></div>
 <div class="ctl"><button class="prev" type="button" aria-label="上一件">${LEFT}</button><button class="next" type="button" aria-label="下一件">${RIGHT}</button><button class="shut" type="button" aria-label="關閉" autofocus>${CROSS}</button></div></dialog>
 <script type="application/json" id="items">${new Safe(JSON.stringify(Object.values(items).flat()).replace(/</g, '\\u003c'))}</script>`.toString();
@@ -207,13 +207,13 @@ ${contact.email && html`<a class="mail" href="mailto:${contact.email}"${at('cont
 
 export const FONT_URL = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap';
 
-// ctx 另外需要 siteUrl
+// ctx 另外需要 siteUrl；version 是產生這一頁的 commit，編輯頁靠它確認發布完成
 export function renderDocument(rawData, ctx) {
   const data = normalize(rawData);
   const { settings } = data;
   const title = settings.title || data.profile.name;
   return html`<!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW"${ctx.version && html` data-version="${ctx.version}"`}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -29,6 +29,13 @@ function repoInfo() {
   };
 }
 
+// 編輯頁的位置不寫在公開的檔案裡：部署時來自 Actions secret，在自己電腦上固定用 local
+function editPath() {
+  if (env.EDIT_DIR && !/^[\w-]+$/.test(env.EDIT_DIR)) throw new Error('EDIT_DIR 只能用英文、數字、- 和 _');
+  if (!env.EDIT_DIR && env.GITHUB_ACTIONS) throw new Error('缺少 Actions secret：EDIT_DIR');
+  return `${env.EDIT_DIR || 'local'}/edit`;
+}
+
 function siteUrl({ owner, repo }) {
   if (env.SITE_URL) return env.SITE_URL.replace(/\/*$/, '/');
   if (!owner) return '/';
@@ -42,15 +49,16 @@ export async function build() {
   const data = normalize(JSON.parse(await readFile(join(root, 'content/site.json'), 'utf8')));
   const info = repoInfo();
   const url = siteUrl(info);
+  const editor = join(dist, editPath());
 
   await rm(dist, { recursive: true, force: true });
   await mkdir(join(dist, 'assets'), { recursive: true });
-  await writeFile(join(dist, 'index.html'), renderDocument(data, { root: './', siteUrl: url, media: (p) => p }));
+  await writeFile(join(dist, 'index.html'), renderDocument(data, { root: './', siteUrl: url, version: info.commit, media: (p) => p }));
   for (const file of ['site.css', 'site.js', 'render.js', 'icon.png']) await cp(join(root, 'src', file), join(dist, 'assets', file));
   await cp(join(root, 'content'), join(dist, 'content'), { recursive: true, filter: (p) => !p.endsWith('.gitkeep') });
-  await cp(join(root, 'src/edit'), join(dist, 'edit'), { recursive: true });
+  await cp(join(root, 'src/edit'), editor, { recursive: true });
   for (const file of ['index.html', 'preview.html']) {
-    const path = join(dist, 'edit', file);
+    const path = join(editor, file);
     const page = await readFile(path, 'utf8');
     await writeFile(path, page.replaceAll('{{API}}', info.api).replaceAll('{{FONTS}}', FONT_URL.replaceAll('&', '&amp;')));
   }
@@ -89,7 +97,7 @@ function serve(port) {
     } catch {
       res.writeHead(404, { 'content-type': TYPES['.html'] }).end(await readFile(join(dist, '404.html')).catch(() => 'Not found'));
     }
-  }).listen(port, '127.0.0.1', () => console.log(`預覽：http://localhost:${port}/　編輯：http://localhost:${port}/edit/`));
+  }).listen(port, '127.0.0.1', () => console.log(`預覽：http://localhost:${port}/　編輯：http://localhost:${port}/${editPath()}/`));
 
   let timer;
   const again = () => {

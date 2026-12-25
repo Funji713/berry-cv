@@ -1,5 +1,5 @@
-import { renderBody } from '../assets/render.js';
-import { init } from '../assets/site.js';
+import { renderBody } from '../../assets/render.js';
+import { init } from '../../assets/site.js';
 
 const send = (message) => parent.postMessage(message, location.origin);
 const all = (selector) => [...document.querySelectorAll(selector)];
@@ -11,7 +11,7 @@ function draw({ data, media, section, spot, slide }) {
   const films = all('.reel');
   const shown = slide ?? (Number(document.querySelector('.film')?.dataset.slide) || 0);
   stop?.();
-  document.body.innerHTML = renderBody(data, { root: '../', edit: true, media: (path) => media[path] || `../${path}` });
+  document.body.innerHTML = renderBody(data, { root: '../../', edit: true, media: (path) => media[path] || `../../${path}` });
   // 開場的影片沒變就沿用原本的元素，打字時畫面才不會閃
   for (const reel of all('.reel')) {
     reel.source = reel.outerHTML;
@@ -32,7 +32,9 @@ function draw({ data, media, section, spot, slide }) {
 }
 
 addEventListener('message', (event) => {
-  if (event.origin === location.origin && event.source === parent && event.data?.type === 'render') draw(event.data);
+  if (event.origin !== location.origin || event.source !== parent) return;
+  if (event.data?.type === 'render') draw(event.data);
+  if (event.data?.type === 'hello') send({ type: 'ready' });
 });
 
 // 點預覽裡的內容，左邊就打開對應的欄位

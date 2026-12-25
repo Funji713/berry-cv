@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -16,20 +17,23 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim # 啟動比 ubuntu-latest 快，內建 Node.js 24
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
       - run: node --test
       - run: node build.mjs
-      - uses: actions/upload-pages-artifact@v5
+        env:
+          EDIT_DIR: ${{ secrets.EDIT_DIR }}
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
           include-hidden-files: true
       - id: deployment
         uses: actions/deploy-pages@v5
+      # 打包檔任何人都能下載，裡面看得到編輯頁的位置，部署完就刪掉
+      - if: always() && steps.upload.outputs.artifact_id
+        run: curl -sf -X DELETE -H "authorization: Bearer ${{ github.token }}" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/${{ steps.upload.outputs.artifact_id }}"

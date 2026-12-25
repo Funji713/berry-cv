@@ -1,4 +1,4 @@
-import { normalize, parseVideo, safeUrl } from '../assets/render.js';
+import { normalize, parseVideo, safeUrl } from '../../assets/render.js';
 import { MEDIA_DIR, createClient, sameContent } from './github.js';
 import { prepareImage } from './images.js';
 import { prepareVideo } from './videos.js';
@@ -18,6 +18,9 @@ const state = {
   last: '',         // 最近編輯的那一項，預覽換寬度後回到它
   slide: undefined, // 正在編輯的開場字幕，預覽會停在那一句
   busy: false,
+  deploying: '',    // 已存到 GitHub、正在等網站更新的 commit
+  outcome: '',      // 上一次發布的結果
+  retry: false,     // 網站沒更新成功，內容沒變也能再發布一次
 };
 
 /* ---------- 小工具 ---------- */
@@ -61,17 +64,20 @@ const set = (path, value) => {
 };
 const serialize = () => `${JSON.stringify(state.data, null, 2)}\n`;
 const isDirty = () => !sameContent(serialize(), state.baseText);
-const mediaUrl = (path) => state.media.get(path)?.url || `../${path}`;
+const mediaUrl = (path) => state.media.get(path)?.url || `../../${path}`;
 const mediaIn = (text) => new Set(text.match(new RegExp(`${MEDIA_DIR}/[\\w.-]+`, 'g')) || []);
 const draftKey = () => `${state.repo.owner}/${state.repo.repo}`;
 
 let toastTimer;
-function toast(message, action) {
+function toast(message, action, stay = action ? 9000 : 5000) {
   clearTimeout(toastTimer);
   const box = $('toast');
   box.replaceChildren(h('span', {}, message), ...(action ? [action] : []));
   box.hidden = false;
-  toastTimer = setTimeout(() => { box.hidden = true; }, action ? 9000 : 5000);
+  // 分頁在背景時先留著，回來看到之後才開始計時
+  const start = () => { toastTimer = setTimeout(() => { box.hidden = true; }, stay); };
+  if (document.hidden) document.addEventListener('visibilitychange', start, { once: true });
+  else start();
 }
 
 // 回傳使用者按下的按鈕；按 Esc 關閉則回傳空字串
@@ -121,8 +127,11 @@ async function storeDraft() {
 function updateStatus() {
   if (state.busy) return;
   const dirty = isDirty();
-  $('status').textContent = dirty ? '草稿已存在這台裝置' : '';
-  $('publish').disabled = !dirty;
+  const deploying = Boolean(state.deploying);
+  $('status').textContent = deploying ? '網站更新中，約 30 秒' : dirty ? '草稿已存在這台裝置' : state.outcome;
+  $('publish').textContent = deploying && !dirty ? '發布中' : '發布';
+  $('publish').disabled = !dirty && !state.retry;
+  document.body.classList.toggle('is-working', deploying);
   $('discard').hidden = !dirty;
 }
 
@@ -647,26 +656,56 @@ function firstProblem() {
 
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
-// 部署完成後，網站上的 build.json 會換成這次的 commit
+// 首頁帶著產生它的 commit，換成這次的就是訪客已經看得到。
+// cache: 'reload' 會一併更新瀏覽器存的首頁，不然接著打開網站仍是十分鐘內存下的舊版。
 async function waitUntilLive(commit) {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) return 'local';
+  const account = readConnection();
   const until = Date.now() + 5 * 60 * 1000;
-  while (Date.now() < until) {
-    await sleep(4000);
+  for (let round = 1; Date.now() < until; round += 1) {
     try {
-      const response = await fetch(`../build.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (response.ok && (await response.json()).commit === commit) return 'live';
+      const response = await fetch('../../', { cache: 'reload' });
+      if (response.ok && (await response.text()).includes(`data-version="${commit}"`)) return 'live';
     } catch { /* 網路暫時中斷，下一輪再試 */ }
+    if (account && round % 4 === 0 && await clientFor(account.token).deployFailed(commit).catch(() => false)) return 'failed';
+    await sleep(2000);
+    if (state.deploying !== commit) return 'replaced';
   }
   return 'late';
 }
 
+// 存在這個分頁，重新整理後仍會接著等到完成
+const PENDING = 'cv-deploying';
+
+async function followDeploy(commit) {
+  state.deploying = commit;
+  state.outcome = '';
+  sessionStorage.setItem(PENDING, JSON.stringify({ commit, at: Date.now() }));
+  updateStatus();
+  const result = await waitUntilLive(commit);
+  if (state.deploying !== commit) return; // 等待期間又發布了一次，由那一次回報
+  state.deploying = '';
+  sessionStorage.removeItem(PENDING);
+  if (result === 'live' || result === 'local') {
+    state.outcome = `發布完成 ${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+    toast('發布完成', h('a', { href: '../../', target: '_blank', rel: 'noopener' }, '看網站'), 20000);
+    if (document.hidden) document.title = '發布完成';
+  } else {
+    state.outcome = '網站還沒更新';
+    state.retry = true;
+    toast(result === 'failed' ? '內容已存到 GitHub，但網站更新失敗，請再按一次發布。' : '內容已存到 GitHub，但網站遲遲沒有更新，請再按一次發布。', null, 20000);
+  }
+  updateStatus();
+}
+
 function setBusy(label) {
   state.busy = Boolean(label);
-  $('publish').disabled = state.busy;
+  if (!label) { updateStatus(); return; }
+  $('publish').textContent = '發布中';
+  $('publish').disabled = true;
   $('discard').hidden = true;
-  if (label) $('status').textContent = label;
-  else updateStatus();
+  $('status').textContent = label;
+  document.body.classList.add('is-working');
 }
 
 async function publish({ force = false } = {}) {
@@ -685,13 +724,14 @@ async function publish({ force = false } = {}) {
   const media = new Map([...state.media].filter(([path]) => used.has(path)).map(([path, m]) => [path, m.blob]));
   const remove = [...mediaIn(state.sourceText)].filter((path) => !used.has(path));
   setBusy('準備發布');
+  $('toast').hidden = true;
   let commit;
   try {
     commit = await clientFor(account.token).publish({
       text: sent, baseText: state.sourceText, media, remove, force,
       message: '從編輯頁更新網站內容',
       author: { name: account.login, email: `${account.id}+${account.login}@users.noreply.github.com` },
-      onStep: ({ step, done, total }) => { $('status').textContent = step === 'files' ? `上傳檔案 ${done + 1}/${total}` : '儲存內容'; },
+      onStep: ({ step, done, total }) => { $('status').textContent = step === 'files' ? `上傳檔案 ${done}/${total}` : '儲存內容'; },
     });
   } catch (error) {
     setBusy('');
@@ -703,13 +743,10 @@ async function publish({ force = false } = {}) {
 
   state.sourceText = sent;
   state.baseText = sent;
+  state.retry = false;
   await storeDraft();
-  setBusy('已儲存，網站更新中');
-  const result = await waitUntilLive(commit);
   setBusy('');
-  if (result === 'live') toast('網站已更新', h('a', { href: '../', target: '_blank', rel: 'noopener' }, '看網站'));
-  else if (result === 'local') toast('已存到 GitHub');
-  else toast('內容已存到 GitHub，但網站還沒更新完成，請稍後重新整理網站確認。');
+  followDeploy(commit);
 }
 
 async function resolveConflict(account) {
@@ -754,8 +791,8 @@ const fetchText = async (url) => {
 };
 
 async function start() {
-  state.repo = JSON.parse(await fetchText('../build.json'));
-  let source = await fetchText('../content/site.json');
+  state.repo = JSON.parse(await fetchText('../../build.json'));
+  let source = await fetchText('../../content/site.json');
   const account = readConnection();
   if (account) {
     // 剛發布完還在部署時，GitHub 上的內容會比網站新
@@ -775,7 +812,13 @@ async function start() {
   renderForm();
   updateStatus();
   sendPreview();
+
+  const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
+  if (pending && Date.now() - pending.at < 5 * 60 * 1000) followDeploy(pending.commit);
 }
+
+const TITLE = document.title;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = TITLE; });
 
 addEventListener('message', (event) => {
   if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
@@ -783,6 +826,9 @@ addEventListener('message', (event) => {
   if (type === 'ready') { ready = true; if (state.data) sendPreview(); }
   if (type === 'edit') openPath(path);
 });
+
+// 預覽若比這支程式先載入，它的 ready 沒有人收到，這裡再問一次
+frame.contentWindow.postMessage({ type: 'hello' }, location.origin);
 
 $('publish').addEventListener('click', () => publish());
 $('discard').addEventListener('click', async () => {

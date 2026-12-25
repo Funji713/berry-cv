@@ -49,6 +49,24 @@ test('錯誤分類', async () => {
   await assert.rejects(offline.check(), { kind: 'network' });
 });
 
+test('多個檔案同時上傳，結果與進度都正確', async () => {
+  const { gh, client } = setup();
+  const media = new Map(Array.from({ length: 7 }, (_, i) => [`content/media/${i}.webp`, new Blob([`檔案 ${i}`])]));
+  const steps = [];
+  await client.publish({ text: '{}', baseText: '{"name":"舊"}', message: 'm', media, onStep: (s) => steps.push(s.done) });
+  for (let i = 0; i < 7; i += 1) assert.equal(gh.read(`content/media/${i}.webp`).toString(), `檔案 ${i}`);
+  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5, 6, 7, undefined]);
+});
+
+test('分得出部署失敗與還在進行', async () => {
+  const { gh, client } = setup();
+  assert.equal(await client.deployFailed(gh.head), false);
+  gh.conclusion = 'cancelled';
+  assert.equal(await client.deployFailed(gh.head), false);
+  gh.conclusion = 'failure';
+  assert.equal(await client.deployFailed(gh.head), true);
+});
+
 test('讀回中文內容', async () => {
   assert.equal(await setup().client.load(), '{"name":"舊"}');
 });

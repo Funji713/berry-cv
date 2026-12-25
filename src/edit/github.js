@@ -68,32 +68,48 @@ export function createClient({ api, owner, repo, branch, token, fetch = (...args
 
     load: () => readContent(branch),
 
+    // 部署流程已經結束而且沒有成功
+    async deployFailed(commit) {
+      const { workflow_runs: runs } = await call('GET', `${base}/actions/runs?head_sha=${commit}`);
+      return runs.length > 0 && runs.every((r) => ['failure', 'timed_out', 'startup_failure'].includes(r.conclusion));
+    },
+
     // media: Map<path, Blob>；remove: 這次不再使用的檔案路徑
     async publish({ text, baseText, media = new Map(), remove = [], message, author, force = false, onStep = () => {} }) {
       const ref = await call('GET', `${base}/git/ref/heads/${branch}`);
       const parent = ref.object.sha;
-      const commit = await call('GET', `${base}/git/commits/${parent}`);
-      if (!force && !sameContent(await readContent(parent), baseText)) {
+      const [commit, current] = await Promise.all([
+        call('GET', `${base}/git/commits/${parent}`),
+        force ? '' : readContent(parent),
+      ]);
+      if (!force && !sameContent(current, baseText)) {
         throw new PublishError('conflict', 'GitHub 上有比你的草稿更新的版本。');
       }
 
-      const blob = async (bytes) => (await call('POST', `${base}/git/blobs`, { content: toBase64(bytes), encoding: 'base64' })).sha;
-      const entry = (path, sha) => ({ path, mode: '100644', type: 'blob', sha });
-      const tree = [];
+      const entry = (path, rest) => ({ path, mode: '100644', type: 'blob', ...rest });
+      const tree = [entry(CONTENT_PATH, { content: text })];
+      const queue = [...media];
       let done = 0;
-      for (const [path, file] of media) {
-        onStep({ step: 'files', done, total: media.size });
-        tree.push(entry(path, await blob(new Uint8Array(await file.arrayBuffer()))));
-        done += 1;
-      }
-      onStep({ step: 'commit' });
-      tree.push(entry(CONTENT_PATH, await blob(new TextEncoder().encode(text))));
-      if (remove.length) {
+      const upload = async () => {
+        for (let next = queue.shift(); next; next = queue.shift()) {
+          const [path, file] = next;
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const { sha } = await call('POST', `${base}/git/blobs`, { content: toBase64(bytes), encoding: 'base64' });
+          tree.push(entry(path, { sha }));
+          done += 1;
+          onStep({ step: 'files', done, total: media.size });
+        }
+      };
+      const drop = async () => {
+        if (!remove.length) return;
         // 對不存在的檔案送出刪除會讓整個 tree 失敗，先確認它們還在
         const listing = await call('GET', `${base}/git/trees/${commit.tree.sha}?recursive=1`);
         const present = new Set(listing.tree.map((t) => t.path));
-        for (const path of remove) if (present.has(path) && path.startsWith(`${MEDIA_DIR}/`)) tree.push(entry(path, null));
-      }
+        for (const path of remove) if (present.has(path) && path.startsWith(`${MEDIA_DIR}/`)) tree.push(entry(path, { sha: null }));
+      };
+      if (media.size) onStep({ step: 'files', done, total: media.size });
+      await Promise.all([drop(), upload(), upload(), upload()]); // 同時傳三個檔案
+      onStep({ step: 'commit' });
 
       const nextTree = await call('POST', `${base}/git/trees`, { base_tree: commit.tree.sha, tree });
       const next = await call('POST', `${base}/git/commits`, {

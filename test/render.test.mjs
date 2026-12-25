@@ -17,7 +17,7 @@ const full = {
 const page = (data, extra) => renderDocument(data, { root: './', siteUrl: 'https://x.test/', media: (p) => p, ...extra });
 const itemsOf = (out) => JSON.parse(out.match(/id="items">(.*?)<\/script>/s)[1]);
 
-test('首頁有開場、四個作品分區、履歷、聯絡與編輯入口', () => {
+test('首頁有開場、四個作品分區、履歷與聯絡，不透露編輯頁', () => {
   const out = page(full);
   for (const id of ['top', 'reels', 'videos', 'posts', 'threads', 'cv', 'mail']) assert.match(out, new RegExp(`id="${id}"`), id);
   assert.match(out, /嗨，<\/span><span class="ph">我是 測試名字。/);
@@ -25,7 +25,8 @@ test('首頁有開場、四個作品分區、履歷、聯絡與編輯入口', ()
   assert.match(out, /mailto:me@x\.test/);
   assert.match(out, /我的網站/);
   assert.match(out, /2016 – 2020/);
-  assert.match(out, /href="\.\/edit\/"/);
+  assert.doesNotMatch(out, /edit/i);
+  assert.match(page(full, { version: 'abc123' }), /data-version="abc123"/);
 });
 
 test('沒有內容的分區連同目錄一起收起來，空白資料也能產生', () => {
